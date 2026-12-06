@@ -1,4 +1,4 @@
-"""Merging a split GGUF build into one file (remote_llm.LlmRuntime.merge_gguf)."""
+"""Downloading a split GGUF build into one file (gguf_stream)."""
 import os
 import sys
 import tempfile
@@ -12,7 +12,7 @@ try:
 except ImportError:  # the client test job does not install gguf
     gguf = None
 
-from remote_llm import LlmRuntime
+import gguf_stream
 
 
 def shard(path, index, count, tensors):
@@ -34,6 +34,21 @@ def shard(path, index, count, tensors):
 
 @unittest.skipIf(gguf is None, 'gguf not installed')
 class MergeTest(unittest.TestCase):
+    def test_header_reads_more_until_it_fits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'one.gguf')
+            shard(path, 0, 1, [('w', np.ones((3, 4), np.float32), None)])
+            data = open(path, 'rb').read()
+            calls = []
+
+            def read(start, length):
+                calls.append(length)
+                return data[start:start + length]
+            header = gguf_stream.read_header(read, len(data), first=16)
+            self.assertGreater(len(calls), 1)
+            self.assertEqual([t[0] for t in header['tensors']], ['w'])
+            self.assertEqual(header['data_start'] % header['alignment'], 0)
+
     def test_merge_keeps_metadata_and_every_tensor(self):
         rng = np.random.default_rng(0)
         a = rng.standard_normal((4, 32)).astype(np.float32)
@@ -45,7 +60,21 @@ class MergeTest(unittest.TestCase):
             shard(first, 0, 2, [('blk.0.w', a, None)])
             shard(second, 1, 2, [('blk.1.b', b, None), ('blk.1.q', q8, gguf.GGMLQuantizationType.Q8_0)])
             merged = os.path.join(folder, 'merged.gguf')
-            LlmRuntime.merge_gguf([first, second], merged)
+            def reader(path):
+                def read(start, length):
+                    with open(path, 'rb') as handle:
+                        handle.seek(start)
+                        return handle.read(length)
+                return read
+            sizes = [os.path.getsize(first), os.path.getsize(second)]
+            seen = []
+            gguf_stream.CHUNK, chunk = 7, gguf_stream.CHUNK  # many small ranges, written out of order
+            self.addCleanup(setattr, gguf_stream, 'CHUNK', chunk)
+            digest = gguf_stream.download_merged([reader(first), reader(second)], sizes, merged, workers=3,
+                                                 progress=lambda done, total: seen.append((done, total)))
+            import hashlib
+            self.assertEqual(digest, hashlib.sha256(open(merged, 'rb').read()).hexdigest())
+            self.assertEqual(seen[-1][0], seen[-1][1])
             reader = gguf.GGUFReader(merged)
             names = set(reader.fields)
             self.assertFalse(any(name.startswith('split.') for name in names))

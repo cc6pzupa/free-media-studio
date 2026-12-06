@@ -1,7 +1,17 @@
 # 更新记录 / Changelog
 
-## 未发布 / Unreleased
+## 0.11.0（预览 / preview）
 
+- **Qwen4-35B-A3B 实测可用**：Kaggle 双 T4 上自动选择 UD-Q6_K_XL（52.2 GB）22.5 token/秒；`Qwen4-35B-A3B:Q4_K_M`（35.2 GB）33.5 token/秒，工具调用均通过。
+- **指定量化版本**：模型名后加冒号，例如 `Qwen4-35B-A3B:Q4_K_M`，聊天页、API 和本机 AI 工具都可用。
+- **分片发布的大模型**：Ollama 无法拉取分片 GGUF，现在直接从 Hugging Face 分段下载并合并成一个文件，磁盘只占一份（Kaggle 会话约 73 GB）。
+- **更准的显存估算**：混合注意力模型（Qwen3.5/3.6/4）只按全注意力层计算 KV 缓存；跳过与模型同放的 MTP、草稿等附属文件。
+- **编程工具用 32K 上下文**：通过 API 自动加载的模型使用 32K 上下文，OpenCode、Aider 等的长提示不再被截断。
+- **Qwen4-35B-A3B verified**: on Kaggle dual T4 the automatic pick UD-Q6_K_XL (52.2 GB) runs at 22.5 tok/s and `Qwen4-35B-A3B:Q4_K_M` (35.2 GB) at 33.5 tok/s, both with working tool calls.
+- **Pin a quantization** with a colon, e.g. `Qwen4-35B-A3B:Q4_K_M`, in the chat page, the API and local AI tools.
+- **Split GGUF builds**, which Ollama cannot pull, are downloaded straight into one file, using the disk only once.
+- **Better memory estimates** for hybrid-attention models; MTP and draft companion files are skipped.
+- **32K context for coding tools**: models loaded through the API get a 32K context.
 - **许可证改为 MIT**：此后的版本可以自由使用、修改和分发，包括商业用途。0.10.0 及更早的版本发布时采用 PolyForm Noncommercial 1.0.0。
 - **License changed to MIT**: later versions may be used, modified and distributed freely, including commercially. Releases up to 0.10.0 were published under PolyForm Noncommercial 1.0.0.
 

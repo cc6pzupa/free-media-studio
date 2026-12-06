@@ -229,9 +229,12 @@ class LlmRuntime:
             # Load through the endpoint chat uses, and decode a few dozen tokens: on Kaggle
             # the first full reply after loading ran at 10 tok/s and the next at 58 tok/s
             # (Qwen3-30B-A3B), so the one-time GPU setup is paid here, not by the user.
-            with _request('/v1/chat/completions', {'model': alias, 'max_tokens': 64,
-                                                   'messages': [{'role': 'user', 'content': 'Count from one to twenty in words.'}]}, timeout=1800):
-                pass
+            try:
+                with _request('/v1/chat/completions', {'model': alias, 'max_tokens': 64,
+                                                       'messages': [{'role': 'user', 'content': 'Count from one to twenty in words.'}]}, timeout=1800):
+                    pass
+            except urllib.error.HTTPError as error:
+                raise RuntimeError('Ollama could not load the model: ' + error.read().decode(errors='replace')[:600]) from None
             self.model = alias
         placement = self.placement(alias)
         self.info = {'name': name, 'tag': tag, 'repo': best['repo'], 'quant': best['quant'], 'file': best['first'],

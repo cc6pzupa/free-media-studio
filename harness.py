@@ -223,7 +223,8 @@ def discover():
 
 
 CONFIGURE = {'opencode': opencode_configure, 'aider': aider_configure, 'continue': continue_configure}
-NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$')
+# A model name, optionally with a quantization: Qwen4-35B-A3B:Q4_K_M
+NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}(:[A-Za-z0-9_]{1,24})?$')
 
 
 def configure(tool_id, base_url, api_key, model):

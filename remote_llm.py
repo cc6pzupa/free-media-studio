@@ -17,6 +17,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -146,27 +147,40 @@ class LlmRuntime:
         self._emit('download', message='正在合并分片文件。', percent=100)
         merged = os.path.join(folder, 'merged.gguf')
         if not os.path.exists(merged):
-            subprocess.run([self._gguf_split(), '--merge', paths[0], merged], check=True, capture_output=True, timeout=7200)
+            try:
+                import gguf  # noqa: F401
+            except ImportError:
+                subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'gguf'], check=True, capture_output=True, timeout=600)
+            self.merge_gguf(paths, merged + '.part')
+            os.replace(merged + '.part', merged)
         for path in paths:
             os.remove(path)
         return merged, folder
 
-    def _gguf_split(self):
-        """llama.cpp's gguf-split from its latest Linux release."""
-        tool = os.path.join(ROOT, 'llama.cpp', 'llama-gguf-split')
-        found = [os.path.join(d, 'llama-gguf-split') for d, _, names in os.walk(os.path.join(ROOT, 'llama.cpp')) if 'llama-gguf-split' in names]
-        if found:
-            return found[0]
-        os.makedirs(os.path.dirname(tool), exist_ok=True)
-        with urllib.request.urlopen('https://api.github.com/repos/ggml-org/llama.cpp/releases/latest', timeout=60) as response:
-            assets = json.load(response)['assets']
-        asset = next(a for a in assets if 'bin-ubuntu-x64' in a['name'] and a['name'].endswith(('.zip', '.tar.gz')))
-        archive = os.path.join(ROOT, 'llama.cpp', asset['name'])
-        urllib.request.urlretrieve(asset['browser_download_url'], archive)
-        shutil.unpack_archive(archive, os.path.dirname(tool))
-        found = [os.path.join(d, 'llama-gguf-split') for d, _, names in os.walk(os.path.dirname(tool)) if 'llama-gguf-split' in names]
-        os.chmod(found[0], 0o755)
-        return found[0]
+    @staticmethod
+    def merge_gguf(paths, merged):
+        """Join a split GGUF build (name-00001-of-0000N.gguf) into one file: the first
+        file's metadata without the split.* keys, then every file's tensors in order.
+        Uses the gguf package (llama.cpp's Python reader and writer), memory-mapped."""
+        import gguf
+        readers = [gguf.GGUFReader(path) for path in paths]
+        arch = readers[0].fields['general.architecture'].contents()
+        writer = gguf.GGUFWriter(merged, arch)
+        for field in readers[0].fields.values():
+            if field.name.startswith(('GGUF.', 'split.')) or field.name == 'general.architecture':
+                continue
+            vtype = field.types[0]
+            writer.add_key_value(field.name, field.contents(), vtype,
+                                 sub_type=field.types[-1] if vtype == gguf.GGUFValueType.ARRAY else None)
+        tensors = [tensor for reader in readers for tensor in reader.tensors]
+        for tensor in tensors:
+            writer.add_tensor_info(tensor.name, tensor.data.shape, tensor.data.dtype, tensor.data.nbytes, tensor.tensor_type)
+        writer.write_header_to_file()
+        writer.write_kv_data_to_file()
+        writer.write_ti_data_to_file()
+        for tensor in tensors:
+            writer.write_tensor_data(tensor.data)
+        writer.close()
 
     def create_local(self, alias, path, context):
         """An Ollama model from a local GGUF file with a fixed context length."""

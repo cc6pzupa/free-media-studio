@@ -11,7 +11,8 @@ from session_backend import RELEASE_FAILURE_CODE, FREE_GPU_CODE
 
 LLM_FILES = ('llm_select.py', 'remote_llm.py', 'gguf_stream.py')
 LLM_MODEL_ID = 'language-model'
-NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$')
+# A model name, optionally with a quantization: Qwen4-35B-A3B:Q4_K_M
+NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}(:[A-Za-z0-9_]{1,24})?$')
 CONTEXTS = (2048, 4096, 8192, 16384, 32768)
 ROLES = ('system', 'user', 'assistant', 'tool')
 # OpenAI chat parameters passed through to the model; everything else is dropped.

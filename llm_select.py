@@ -251,7 +251,9 @@ def find(name, hardware, context=8192, max_repos=4, single_file=False):
     single_file: skip builds split across several files. The runtime downloads and
     merges split builds itself (Ollama cannot pull them), so they are kept by default:
     large models such as Qwen4-35B-A3B are published only in split files.
+    A quantization after a colon (Qwen4-35B-A3B:Q4_K_M) keeps only builds of it.
     """
+    name, _, wanted_quant = name.partition(':')
     if name.lower().endswith('gguf') and '/' in name:
         repos = [name]
     else:
@@ -265,6 +267,8 @@ def find(name, hardware, context=8192, max_repos=4, single_file=False):
             continue
         if single_file:
             builds = {key: build for key, build in builds.items() if len(build['files']) == 1}
+        if wanted_quant:
+            builds = {key: build for key, build in builds.items() if build['quant'] == wanted_quant.upper()}
         if not builds:
             continue
         config = base_config(name, repo) or {}

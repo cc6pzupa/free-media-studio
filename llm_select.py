@@ -31,6 +31,10 @@ QUANT_BITS = {
 # Below this, answers degrade noticeably; such files are offered only when nothing else fits.
 MIN_GOOD_BITS = 3.9
 # Publishers that convert many models carefully; the model's own organization ranks first.
+# Companion files published next to a model: vision projectors, importance matrices,
+# multi-token-prediction and draft heads.
+NOT_MODEL = ('mmproj', 'imatrix', 'mtp', 'draft', 'vision', 'projector', 'encoder')
+
 TRUSTED = ('unsloth', 'bartowski', 'lmstudio-community', 'ggml-org', 'mradermacher')
 
 _QUANT = re.compile(r'(?<![A-Za-z0-9])(' + '|'.join(sorted(QUANT_BITS, key=len, reverse=True)) + r')(?![A-Za-z0-9])', re.I)
@@ -56,7 +60,8 @@ def gguf_builds(files):
         path = item.get('path') or item.get('rfilename') or ''
         size = item.get('size') or (item.get('lfs') or {}).get('size')
         lower = path.lower()
-        if not lower.endswith('.gguf') or 'mmproj' in lower or 'imatrix' in lower or not size:
+        name = lower.rsplit('/', 1)[-1]
+        if not lower.endswith('.gguf') or not size or any(word in name for word in NOT_MODEL):
             continue
         quant = quant_of(path)
         if not quant:

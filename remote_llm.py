@@ -201,6 +201,8 @@ class LlmRuntime:
         if not best:
             raise ValueError('No build of this model fits this session (%d GPU, %.0f GB RAM)' % (len(hw['gpus']), hw['ram_gib']))
         tag = ollama_tag(best, best['repo'])
+        self._emit('selected', message='已选择 %s %s（%.1f GB）。' % (best['repo'], best['quant'], best['bytes'] / 1e9),
+                   repo=best['repo'], quant=best['quant'], files=best.get('files') or [best['first']], bytes=best['bytes'])
         # Models pulled from Hugging Face bring their own default context (often 32K), which
         # makes the KV cache larger than planned; a named variant fixes num_ctx.
         alias = 'cc-' + hashlib.sha256(('%s|%d' % (tag, context)).encode()).hexdigest()[:12]

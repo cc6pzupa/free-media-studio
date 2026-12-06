@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = '/kaggle/temp/cc-llm'
@@ -120,78 +121,50 @@ class LlmRuntime:
                     self._emit('download', message='正在从 Hugging Face 下载模型。', percent=round(100 * done / total, 1),
                                downloaded_gb=round(done / 1e9, 2), total_gb=round(total / 1e9, 2))
 
-    def fetch(self, repo, files):
-        """Download a build's GGUF files from Hugging Face and return one local file,
-        merging split files with llama.cpp's gguf-split. For builds Ollama cannot pull."""
-        import threading
-        from huggingface_hub import HfApi, hf_hub_download
-        folder = os.path.join(ROOT, 'gguf', repo.replace('/', '--'))
-        os.makedirs(folder, exist_ok=True)
-        sizes = {f.path: f.size for f in HfApi().get_paths_info(repo, files) if getattr(f, 'size', None)}
-        total = sum(sizes.values()) or 1
-        done = threading.Event()
-
-        def report():
-            while not done.wait(5):
-                have = sum(os.path.getsize(os.path.join(d, f)) for d, _, names in os.walk(folder) for f in names
-                           if os.path.isfile(os.path.join(d, f)))
-                self._emit('download', message='正在从 Hugging Face 下载模型。', percent=min(99.9, round(100 * have / total, 1)),
-                           downloaded_gb=round(have / 1e9, 2), total_gb=round(total / 1e9, 2))
-        threading.Thread(target=report, daemon=True).start()
+    def fetch(self, alias, repo, files, context):
+        """Download a build Ollama cannot pull (split files) straight into an Ollama blob
+        and create the model from it; see gguf_stream. Uses disk only once."""
+        import gguf_stream
+        from huggingface_hub import HfApi
+        sizes = {f.path: f.size for f in HfApi().get_paths_info(repo, files)}
+        files = sorted(files)
+        # A Kaggle session has about 73 GB of disk: other models go first.
         try:
-            paths = [hf_hub_download(repo, path, local_dir=folder) for path in sorted(files)]
-        finally:
-            done.set()
-        if len(paths) == 1:
-            return paths[0], folder
-        self._emit('download', message='正在合并分片文件。', percent=100)
-        merged = os.path.join(folder, 'merged.gguf')
-        if not os.path.exists(merged):
-            try:
-                import gguf  # noqa: F401
-            except ImportError:
-                subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'gguf'], check=True, capture_output=True, timeout=600)
-            self.merge_gguf(paths, merged + '.part')
-            os.replace(merged + '.part', merged)
-        for path in paths:
-            os.remove(path)
-        return merged, folder
+            with _request('/api/tags', timeout=30) as response:
+                for model in json.load(response).get('models', []):
+                    request = urllib.request.Request(BASE + '/api/delete', json.dumps({'model': model['name']}).encode(),
+                                                     {'Content-Type': 'application/json'}, method='DELETE')
+                    urllib.request.urlopen(request, timeout=60).close()
+        except Exception:
+            pass
+        blobs = os.path.join(ROOT, 'models', 'blobs')
+        os.makedirs(blobs, exist_ok=True)
+        for name in os.listdir(blobs):
+            if name.startswith('cc-partial'):
+                os.remove(os.path.join(blobs, name))
+        partial = os.path.join(blobs, 'cc-partial-' + alias)
+        readers = [gguf_stream.http_range('https://huggingface.co/%s/resolve/main/%s' % (repo, urllib.parse.quote(path))) for path in files]
+        last = [0.0]
 
-    @staticmethod
-    def merge_gguf(paths, merged):
-        """Join a split GGUF build (name-00001-of-0000N.gguf) into one file: the first
-        file's metadata without the split.* keys, then every file's tensors in order.
-        Uses the gguf package (llama.cpp's Python reader and writer), memory-mapped."""
-        import gguf
-        readers = [gguf.GGUFReader(path) for path in paths]
-        arch = readers[0].fields['general.architecture'].contents()
-        writer = gguf.GGUFWriter(merged, arch)
-        for field in readers[0].fields.values():
-            if field.name.startswith(('GGUF.', 'split.')) or field.name == 'general.architecture':
-                continue
-            vtype = field.types[0]
-            writer.add_key_value(field.name, field.contents(), vtype,
-                                 sub_type=field.types[-1] if vtype == gguf.GGUFValueType.ARRAY else None)
-        tensors = [tensor for reader in readers for tensor in reader.tensors]
-        for tensor in tensors:
-            writer.add_tensor_info(tensor.name, tensor.data.shape, tensor.data.dtype, tensor.data.nbytes, tensor.tensor_type)
-        writer.write_header_to_file()
-        writer.write_kv_data_to_file()
-        writer.write_ti_data_to_file()
-        for tensor in tensors:
-            writer.write_tensor_data(tensor.data)
-        writer.close()
-
-    def create_local(self, alias, path, context):
-        """An Ollama model from a local GGUF file with a fixed context length."""
-        modelfile = os.path.join(ROOT, alias + '.Modelfile')
-        with open(modelfile, 'w') as handle:
-            handle.write('FROM %s\nPARAMETER num_ctx %d\n' % (path, context))
-        env = dict(os.environ, OLLAMA_HOST=HOST)
+        def progress(done, total):
+            if time.time() - last[0] > 3:
+                last[0] = time.time()
+                self._emit('download', message='正在从 Hugging Face 下载模型。', percent=min(99.9, round(100 * done / total, 1)),
+                           downloaded_gb=round(done / 1e9, 2), total_gb=round(total / 1e9, 2))
+        try:
+            digest = gguf_stream.download_merged(readers, [sizes[path] for path in files], partial, progress=progress)
+        except BaseException:
+            if os.path.exists(partial):
+                os.remove(partial)
+            raise
+        os.replace(partial, os.path.join(blobs, 'sha256-' + digest))
         self._emit('loading', message='正在导入模型。')
-        result = subprocess.run(['ollama', 'create', alias, '-f', modelfile], capture_output=True, text=True, timeout=3600, env=env)
-        if result.returncode != 0:
-            raise RuntimeError('Could not import the model: ' + (result.stdout + result.stderr)[-300:])
+        try:
+            with _request('/api/create', {'model': alias, 'files': {'model.gguf': 'sha256:' + digest},
+                                          'parameters': {'num_ctx': context}, 'stream': False}, timeout=3600):
+                pass
+        except urllib.error.HTTPError as error:
+            raise RuntimeError('Could not import the model: ' + error.read().decode(errors='replace')[:300]) from None
 
     def prepare(self, name, context=8192, choice=None, select=None):
         """Find the best build of a model for this hardware, download and load it.
@@ -236,11 +209,7 @@ class LlmRuntime:
             if pulled:
                 self.create(alias, tag, context)
             else:
-                path, folder = self.fetch(best['repo'], files)
-                try:
-                    self.create_local(alias, path, context)
-                finally:
-                    shutil.rmtree(folder, ignore_errors=True)
+                self.fetch(alias, best['repo'], files, context)
             self._emit('loading', message='正在加载模型到显存。')
             # Load through the endpoint chat uses, and decode a few dozen tokens: on Kaggle
             # the first full reply after loading ran at 10 tok/s and the next at 58 tok/s

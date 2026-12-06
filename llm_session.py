@@ -9,7 +9,7 @@ from pathlib import Path
 from session_runtime import JupyterTransport, ModelSession
 from session_backend import RELEASE_FAILURE_CODE, FREE_GPU_CODE
 
-LLM_FILES = ('llm_select.py', 'remote_llm.py')
+LLM_FILES = ('llm_select.py', 'remote_llm.py', 'gguf_stream.py')
 LLM_MODEL_ID = 'language-model'
 NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$')
 CONTEXTS = (2048, 4096, 8192, 16384, 32768)

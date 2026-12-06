@@ -187,6 +187,9 @@ class LlmRuntime:
             best = dict(picked[0])
         if not best:
             raise ValueError('No build of this model fits this session (%d GPU, %.0f GB RAM)' % (len(hw['gpus']), hw['ram_gib']))
+        # Never beyond what the model was trained for: longer contexts only cost memory.
+        if best.get('max_context') and context > best['max_context']:
+            context = best['max_context']
         tag = ollama_tag(best, best['repo'])
         self._emit('selected', message='已选择 %s %s（%.1f GB）。' % (best['repo'], best['quant'], best['bytes'] / 1e9),
                    repo=best['repo'], quant=best['quant'], files=best.get('files') or [best['first']], bytes=best['bytes'])

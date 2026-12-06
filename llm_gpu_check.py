@@ -106,7 +106,7 @@ def chat(backend, max_tokens=256):
             'reply': text[-300:]}
 
 
-def run(user, token, output, only=None, models=(), quant=None):
+def run(user, token, output, only=None, models=(), quant=None, context=8192):
     from account_backend import AccountBackend
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -145,7 +145,7 @@ def run(user, token, output, only=None, models=(), quant=None):
     def prepare(name, choice=None, context=8192):
         info = backend.llm_prepare(name, context, choice, progress(name))
         state['info'] = info
-        return {k: info.get(k) for k in ('repo', 'quant', 'file', 'bytes', 'placement', 'estimated_tok_per_s', 'loaded', 'request_seconds')}
+        return {k: info.get(k) for k in ('repo', 'quant', 'file', 'bytes', 'placement', 'estimated_tok_per_s', 'loaded', 'request_seconds', 'context')}
 
     def tool_round(info):
         messages = [{'role': 'user', 'content': 'What is the weather in Oslo right now? Use the tool.'}]
@@ -164,7 +164,20 @@ def run(user, token, output, only=None, models=(), quant=None):
         # Any model by name: the automatic pick, then (with quant) that build from the alternatives.
         try:
             for name in models:
-                case('auto:' + name, lambda: tool_round(dict(prepare(name), chat=chat(backend, 512))))
+                case('auto:' + name, lambda: tool_round(dict(prepare(name, context=context), chat=chat(backend, 512))))
+                if context > 32768 and state.get('info'):
+                    def needle():
+                        # About half the context of filler with one fact in the middle.
+                        line = 'The harbour log notes calm water, steady wind and no ships in sight. '
+                        lines = [line] * int(state['info']['context'] * 0.5 / 15)
+                        lines.insert(len(lines) // 2, 'Important: the lighthouse keeper\'s secret code is 7349. ')
+                        started = time.monotonic()
+                        text, _ = collect(backend, {'max_tokens': 256, 'messages': [{'role': 'user', 'content':
+                            ''.join(lines) + '\n\nWhat is the lighthouse keeper\'s secret code? Answer with the number only.'}]})
+                        if '7349' not in text:
+                            raise RuntimeError('Code not found: ' + text[-200:])
+                        return {'prompt_lines': len(lines), 'seconds': round(time.monotonic() - started, 1), 'answer': text[-120:]}
+                    case('long-context:' + name, needle)
                 if quant and state.get('info'):
                     def chosen():
                         alts = [a for a in state['info']['alternatives'] if a.get('quant', '').upper() == quant.upper()]
@@ -254,8 +267,9 @@ if __name__ == '__main__':
     parser.add_argument('--only', nargs='*')
     parser.add_argument('--model', nargs='*', default=(), help='check these models by name instead of the fixed cases')
     parser.add_argument('--quant', help='with --model: also run this quantization (e.g. Q8_0)')
+    parser.add_argument('--context', type=int, default=8192, help='with --model: context length')
     args = parser.parse_args()
     reports = run(os.environ['KAGGLE_USERNAME'], os.environ.get('KAGGLE_API_TOKEN') or os.environ['KAGGLE_KEY'], args.output, args.only,
-                  args.model, args.quant)
+                  args.model, args.quant, args.context)
     print('LLM_CHECK_FINISHED %d/%d passed' % (sum(r['ok'] for r in reports), len(reports)), flush=True)
     raise SystemExit(0 if reports and all(r['ok'] for r in reports) else 1)

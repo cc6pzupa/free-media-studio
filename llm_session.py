@@ -13,12 +13,13 @@ LLM_FILES = ('llm_select.py', 'remote_llm.py', 'gguf_stream.py')
 LLM_MODEL_ID = 'language-model'
 # A model name, optionally with a quantization: Qwen4-35B-A3B:Q4_K_M
 NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}(:[A-Za-z0-9_]{1,24})?$')
-CONTEXTS = (2048, 4096, 8192, 16384, 32768)
+CONTEXTS = (2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144)
 ROLES = ('system', 'user', 'assistant', 'tool')
 # OpenAI chat parameters passed through to the model; everything else is dropped.
 NUMBERS = {'temperature': (0, 2), 'top_p': (0, 1), 'presence_penalty': (-2, 2), 'frequency_penalty': (-2, 2),
            'max_tokens': (1, 32768), 'seed': (0, 2**31 - 1)}
-MAX_PROMPT_CHARS = 400_000
+# About four characters per token: room for a 256K-token context.
+MAX_PROMPT_CHARS = 1_200_000
 
 
 def validate_name(name):

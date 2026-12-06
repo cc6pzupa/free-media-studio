@@ -120,7 +120,7 @@ def run(user, token, output, only=None, models=(), quant=None):
             if event.get('phase') == 'download' and now - last[0] < 20:
                 return
             last[0] = now
-            print('LLM_CHECK_PROGRESS ' + name + ' ' + json.dumps({k: event.get(k) for k in ('phase', 'message', 'percent', 'downloaded_gb', 'total_gb') if event.get(k) is not None}, ensure_ascii=False), flush=True)
+            print('LLM_CHECK_PROGRESS ' + name + ' ' + json.dumps({k: event.get(k) for k in ('phase', 'message', 'percent', 'downloaded_gb', 'total_gb', 'files') if event.get(k) is not None}, ensure_ascii=False), flush=True)
         return report
 
     def case(name, step):

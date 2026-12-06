@@ -149,10 +149,12 @@ class Repositories(unittest.TestCase):
         s._get = get
         try:
             best, considered = s.find('Qwen3-32B', T4X2)
+            pinned, _ = s.find('Qwen3-32B:q4_k_m', T4X2)
         finally:
             s._get = original
         self.assertEqual(best['repo'], 'Qwen/Qwen3-32B-GGUF')
         self.assertEqual(best['quant'], 'Q5_K_M')
+        self.assertEqual(pinned['quant'], 'Q4_K_M')
         self.assertEqual(best['kv_bytes_per_token'], 262144)
         self.assertIn('search=Qwen3-32B', calls[0])
 

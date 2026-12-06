@@ -1,5 +1,12 @@
 # 更新记录 / Changelog
 
+## 0.11.1（预览 / preview）
+
+- **更长的上下文**：聊天页可选到 256K、512K 和 100 万（不超过模型训练长度）；超过 128K 时 KV 缓存自动用 8 位，显存估算同步减半。
+- **实测**：Qwen4-35B-A3B Q4_K_M 在 128K 上下文 28.9 token/秒，6.5 万 token 长文 77.6 秒读完并找出中间的密码；100 万上下文能加载、对话 6.8 token/秒，但双 T4 上填满不现实，建议 128K–256K。
+- **Longer contexts**: up to 256K, 512K and 1M in the chat page (capped at the model's trained length); above 128K the KV cache is 8-bit.
+- **Measured**: Qwen4-35B-A3B Q4_K_M at 128K decodes 28.9 tok/s and read a 65K-token prompt in 77.6 s; 1M loads and chats at 6.8 tok/s, but filling it is impractical on dual T4, so 128K–256K is recommended.
+
 ## 0.11.0（预览 / preview）
 
 - **Qwen4-35B-A3B 实测可用**：Kaggle 双 T4 上自动选择 UD-Q6_K_XL（52.2 GB）22.5 token/秒；`Qwen4-35B-A3B:Q4_K_M`（35.2 GB）33.5 token/秒，工具调用均通过。

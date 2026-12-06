@@ -13,13 +13,13 @@ LLM_FILES = ('llm_select.py', 'remote_llm.py', 'gguf_stream.py')
 LLM_MODEL_ID = 'language-model'
 # A model name, optionally with a quantization: Qwen4-35B-A3B:Q4_K_M
 NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}(:[A-Za-z0-9_]{1,24})?$')
-CONTEXTS = (2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144)
+CONTEXTS = (2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576)
 ROLES = ('system', 'user', 'assistant', 'tool')
 # OpenAI chat parameters passed through to the model; everything else is dropped.
 NUMBERS = {'temperature': (0, 2), 'top_p': (0, 1), 'presence_penalty': (-2, 2), 'frequency_penalty': (-2, 2),
            'max_tokens': (1, 32768), 'seed': (0, 2**31 - 1)}
-# About four characters per token: room for a 256K-token context.
-MAX_PROMPT_CHARS = 1_200_000
+# About four characters per token: room for a 1M-token context.
+MAX_PROMPT_CHARS = 4_500_000
 
 
 def validate_name(name):
@@ -331,7 +331,7 @@ class LlmSessionBackend:
         if not self.info:
             raise ValueError('请先选择并加载语言模型。')
         try:
-            output = self._run(chat_code(body), 3600, lambda kind, data: on_chunk(data) if kind == 'chunk' else None)
+            output = self._run(chat_code(body), 4 * 3600, lambda kind, data: on_chunk(data) if kind == 'chunk' else None)
         except Exception:
             raise RuntimeError('语言模型请求失败，请查看专用 Notebook 日志。') from None
         for line in output.splitlines():

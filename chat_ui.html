@@ -47,7 +47,7 @@ code.copy button{padding:2px 8px;font-size:11px;flex-shrink:0}
  <label for="target" data-t="targetLabel">运行位置</label>
  <select id="target"><option value="gpu" data-t="targetGpu">GPU 会话（双 T4）</option><option value="cpu" data-t="targetCpu">CPU 会话（不占 GPU 额度，较慢）</option></select>
  <label for="context" data-t="contextLabel">上下文长度</label>
- <select id="context"><option>4096</option><option selected>8192</option><option>16384</option><option>32768</option><option>65536</option><option>131072</option><option>262144</option></select>
+ <select id="context"><option>4096</option><option selected>8192</option><option>16384</option><option>32768</option><option>65536</option><option>131072</option><option>262144</option><option>524288</option><option>1048576</option></select>
  <button id="load" style="width:100%;margin-top:16px" data-t="load">查找并加载</button>
  <div class="track" id="track" hidden><div id="bar"></div></div>
  <div class="status" id="prepareStatus" role="status"></div>

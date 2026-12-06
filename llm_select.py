@@ -240,10 +240,12 @@ def rank_repos(name, repos):
     return [repo for _, repo in sorted(enumerate(repos), key=key)]
 
 
-def find(name, hardware, context=8192, max_repos=4, single_file=True):
+def find(name, hardware, context=8192, max_repos=4, single_file=False):
     """Search Hugging Face and return the chosen build with its repository and alternatives.
 
-    single_file: skip builds split across several files (Ollama pulls one GGUF file).
+    single_file: skip builds split across several files. The runtime downloads and
+    merges split builds itself (Ollama cannot pull them), so they are kept by default:
+    large models such as Qwen4-35B-A3B are published only in split files.
     """
     if name.lower().endswith('gguf') and '/' in name:
         repos = [name]
@@ -262,7 +264,8 @@ def find(name, hardware, context=8192, max_repos=4, single_file=True):
             continue
         config = base_config(name, repo) or {}
         chosen, options = choose(builds, hardware, config, context)
-        considered.append({'repo': repo, 'options': [{k: o[k] for k in ('quant', 'first', 'bytes', 'placement', 'tok_per_s')} for o in options]})
+        considered.append({'repo': repo, 'options': [dict({k: o[k] for k in ('quant', 'first', 'bytes', 'placement', 'tok_per_s')},
+                                                            files=list(o.get('files') or [o['first']])) for o in options]})
         if chosen and best is None:
             best = dict(chosen, repo=repo, kv_bytes_per_token=kv_bytes_per_token(config), moe=active_fraction(config) < 1)
     return best, considered

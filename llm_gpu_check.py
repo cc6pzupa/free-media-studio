@@ -104,7 +104,7 @@ def chat(backend, max_tokens=256):
             'reply': text[-300:]}
 
 
-def run(user, token, output, only=None):
+def run(user, token, output, only=None, models=(), quant=None):
     from account_backend import AccountBackend
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -144,6 +144,41 @@ def run(user, token, output, only=None):
         info = backend.llm_prepare(name, context, choice, progress(name))
         state['info'] = info
         return {k: info.get(k) for k in ('repo', 'quant', 'file', 'bytes', 'placement', 'estimated_tok_per_s', 'loaded', 'request_seconds')}
+
+    def tool_round(info):
+        messages = [{'role': 'user', 'content': 'What is the weather in Oslo right now? Use the tool.'}]
+        text, calls = collect(backend, {'messages': messages, 'tools': [WEATHER], 'max_tokens': 1024})
+        if not calls or calls[0]['name'] != 'get_weather' or 'oslo' not in calls[0]['arguments'].lower():
+            raise RuntimeError('No get_weather(Oslo) call: %r %r' % (calls, text[-200:]))
+        messages += [{'role': 'assistant', 'content': None, 'tool_calls': [{'id': calls[0]['id'] or 'call_0', 'type': 'function',
+                      'function': {'name': 'get_weather', 'arguments': calls[0]['arguments']}}]},
+                     {'role': 'tool', 'tool_call_id': calls[0]['id'] or 'call_0', 'content': '{"temperature_c": 3, "sky": "snow"}'}]
+        answer, _ = collect(backend, {'messages': messages, 'tools': [WEATHER], 'max_tokens': 1024})
+        if 'snow' not in answer.lower() and '3' not in answer:
+            raise RuntimeError('The answer ignored the tool result: ' + answer[-200:])
+        return dict(info, call=calls[0], answer=answer[-200:])
+
+    if models:
+        # Any model by name: the automatic pick, then (with quant) that build from the alternatives.
+        try:
+            for name in models:
+                case('auto:' + name, lambda: tool_round(dict(prepare(name), chat=chat(backend, 512))))
+                if quant and state.get('info'):
+                    def chosen():
+                        alts = [a for a in state['info']['alternatives'] if a.get('quant', '').upper() == quant.upper()]
+                        if not alts:
+                            raise RuntimeError('No %s build listed: %r' % (quant, [(a.get('repo'), a.get('quant'), a.get('bytes'), a.get('placement')) for a in state['info']['alternatives']]))
+                        pick = alts[0]
+                        return tool_round(dict(prepare(name, {'repo': pick['repo'], 'first': pick['first']}), chat=chat(backend, 512)))
+                    case(quant + ':' + name, chosen)
+        finally:
+            try:
+                backend.release_session()
+                print('LLM_CHECK_RELEASED', flush=True)
+            except Exception as error:
+                print('LLM_CHECK_RELEASE_FAILED ' + type(error).__name__, flush=True)
+            backend.close()
+        return reports
 
     try:
         case('qwen3-8b-auto', lambda: dict(prepare('Qwen3-8B'), chat=chat(backend)))
@@ -215,7 +250,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--output', default='llm-check-results')
     parser.add_argument('--only', nargs='*')
+    parser.add_argument('--model', nargs='*', default=(), help='check these models by name instead of the fixed cases')
+    parser.add_argument('--quant', help='with --model: also run this quantization (e.g. Q8_0)')
     args = parser.parse_args()
-    reports = run(os.environ['KAGGLE_USERNAME'], os.environ.get('KAGGLE_API_TOKEN') or os.environ['KAGGLE_KEY'], args.output, args.only)
+    reports = run(os.environ['KAGGLE_USERNAME'], os.environ.get('KAGGLE_API_TOKEN') or os.environ['KAGGLE_KEY'], args.output, args.only,
+                  args.model, args.quant)
     print('LLM_CHECK_FINISHED %d/%d passed' % (sum(r['ok'] for r in reports), len(reports)), flush=True)
     raise SystemExit(0 if reports and all(r['ok'] for r in reports) else 1)

@@ -178,7 +178,7 @@ class LlmHttpTests(unittest.TestCase):
                                        {'model': 'Qwen3-14B', 'messages': [{'role': 'user', 'content': 'hi'}]}, self.api())
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(data)['model'], 'Qwen3-14B')
-        self.assertEqual(self.fake.prepared[-1][0], 'Qwen3-14B')
+        self.assertEqual(self.fake.prepared[-1][:2], ('Qwen3-14B', 32768))
 
     def test_4_auth_and_validation(self):
         status, _, _ = self.request('POST', '/v1/chat/completions', {'messages': [{'role': 'user', 'content': 'x'}]}, {'Authorization': 'Bearer wrong'})

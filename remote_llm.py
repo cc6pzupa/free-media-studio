@@ -119,6 +119,66 @@ class LlmRuntime:
                     self._emit('download', message='正在从 Hugging Face 下载模型。', percent=round(100 * done / total, 1),
                                downloaded_gb=round(done / 1e9, 2), total_gb=round(total / 1e9, 2))
 
+    def fetch(self, repo, files):
+        """Download a build's GGUF files from Hugging Face and return one local file,
+        merging split files with llama.cpp's gguf-split. For builds Ollama cannot pull."""
+        import threading
+        from huggingface_hub import HfApi, hf_hub_download
+        folder = os.path.join(ROOT, 'gguf', repo.replace('/', '--'))
+        os.makedirs(folder, exist_ok=True)
+        sizes = {f.path: f.size for f in HfApi().get_paths_info(repo, files) if getattr(f, 'size', None)}
+        total = sum(sizes.values()) or 1
+        done = threading.Event()
+
+        def report():
+            while not done.wait(5):
+                have = sum(os.path.getsize(os.path.join(d, f)) for d, _, names in os.walk(folder) for f in names
+                           if os.path.isfile(os.path.join(d, f)))
+                self._emit('download', message='正在从 Hugging Face 下载模型。', percent=min(99.9, round(100 * have / total, 1)),
+                           downloaded_gb=round(have / 1e9, 2), total_gb=round(total / 1e9, 2))
+        threading.Thread(target=report, daemon=True).start()
+        try:
+            paths = [hf_hub_download(repo, path, local_dir=folder) for path in sorted(files)]
+        finally:
+            done.set()
+        if len(paths) == 1:
+            return paths[0], folder
+        self._emit('download', message='正在合并分片文件。', percent=100)
+        merged = os.path.join(folder, 'merged.gguf')
+        if not os.path.exists(merged):
+            subprocess.run([self._gguf_split(), '--merge', paths[0], merged], check=True, capture_output=True, timeout=7200)
+        for path in paths:
+            os.remove(path)
+        return merged, folder
+
+    def _gguf_split(self):
+        """llama.cpp's gguf-split from its latest Linux release."""
+        tool = os.path.join(ROOT, 'llama.cpp', 'llama-gguf-split')
+        found = [os.path.join(d, 'llama-gguf-split') for d, _, names in os.walk(os.path.join(ROOT, 'llama.cpp')) if 'llama-gguf-split' in names]
+        if found:
+            return found[0]
+        os.makedirs(os.path.dirname(tool), exist_ok=True)
+        with urllib.request.urlopen('https://api.github.com/repos/ggml-org/llama.cpp/releases/latest', timeout=60) as response:
+            assets = json.load(response)['assets']
+        asset = next(a for a in assets if 'bin-ubuntu-x64' in a['name'] and a['name'].endswith(('.zip', '.tar.gz')))
+        archive = os.path.join(ROOT, 'llama.cpp', asset['name'])
+        urllib.request.urlretrieve(asset['browser_download_url'], archive)
+        shutil.unpack_archive(archive, os.path.dirname(tool))
+        found = [os.path.join(d, 'llama-gguf-split') for d, _, names in os.walk(os.path.dirname(tool)) if 'llama-gguf-split' in names]
+        os.chmod(found[0], 0o755)
+        return found[0]
+
+    def create_local(self, alias, path, context):
+        """An Ollama model from a local GGUF file with a fixed context length."""
+        modelfile = os.path.join(ROOT, alias + '.Modelfile')
+        with open(modelfile, 'w') as handle:
+            handle.write('FROM %s\nPARAMETER num_ctx %d\n' % (path, context))
+        env = dict(os.environ, OLLAMA_HOST=HOST)
+        self._emit('loading', message='正在导入模型。')
+        result = subprocess.run(['ollama', 'create', alias, '-f', modelfile], capture_output=True, text=True, timeout=3600, env=env)
+        if result.returncode != 0:
+            raise RuntimeError('Could not import the model: ' + (result.stdout + result.stderr)[-300:])
+
     def prepare(self, name, context=8192, choice=None, select=None):
         """Find the best build of a model for this hardware, download and load it.
 
@@ -147,8 +207,24 @@ class LlmRuntime:
         self.install()
         self.serve(context)
         if self.model != alias:
-            self.pull(tag)
-            self.create(alias, tag, context)
+            files = best.get('files') or [best['first']]
+            pulled = False
+            if len(files) == 1:
+                try:
+                    self.pull(tag)
+                    pulled = True
+                except RuntimeError as error:
+                    # Ollama refuses repositories it reads as sharded; download the file directly.
+                    if 'shard' not in str(error).lower():
+                        raise
+            if pulled:
+                self.create(alias, tag, context)
+            else:
+                path, folder = self.fetch(best['repo'], files)
+                try:
+                    self.create_local(alias, path, context)
+                finally:
+                    shutil.rmtree(folder, ignore_errors=True)
             self._emit('loading', message='正在加载模型到显存。')
             # Load through the endpoint chat uses, and decode a few dozen tokens: on Kaggle
             # the first full reply after loading ran at 10 tok/s and the next at 58 tok/s
@@ -161,7 +237,7 @@ class LlmRuntime:
         self.info = {'name': name, 'tag': tag, 'repo': best['repo'], 'quant': best['quant'], 'file': best['first'],
                      'bytes': best['bytes'], 'placement': best['placement'], 'estimated_tok_per_s': best['tok_per_s'],
                      'context': context, 'hardware': hw, 'loaded': placement,
-                     'alternatives': [{k: o.get(k) for k in ('repo', 'first', 'quant', 'bytes', 'placement', 'tok_per_s')} for o in options[:12]]}
+                     'alternatives': [{k: o.get(k) for k in ('repo', 'first', 'quant', 'bytes', 'placement', 'tok_per_s')} for o in options[:16]]}
         print('CC_LLM_READY:' + json.dumps(self.info), flush=True)
         return self.info
 

@@ -2,11 +2,11 @@
 
 [简体中文](README.md) | **English**
 
-**Open source · MIT License** — [License](LICENSE)
+**Source available · Free for permitted noncommercial use · Separate commercial licensing** — [License](LICENSE) · [Commercial licensing](COMMERCIAL.md)
 
 This branch includes a [video preview](docs/video.md): three model tiers, MP4 playback/download, and GUI, MCP, ComfyUI and Kaggle notebook entry points.
 
-New in 0.11.0 ([changelog](CHANGELOG.md)): [language models](docs/llm.md) now run Qwen4-35B-A3B (measured on dual T4: 33.5 tok/s at Q4_K_M, 22.5 tok/s at Q6_K_XL) and other models published in split files; pin a build with `Model:Q4_K_M`; MIT license. New in 0.10.0: an [image editing, sizes and batches preview](docs/editing.md) with image-to-image, inpainting, image-to-video, seven sizes, negative prompts, and GUI batches with ZIP export.
+New in 0.11.0 ([changelog](CHANGELOG.md)): [language models](docs/llm.md) now run Qwen4-35B-A3B (measured on dual T4: 33.5 tok/s at Q4_K_M, 22.5 tok/s at Q6_K_XL) and other models published in split files; pin a build with `Model:Q4_K_M`. New in 0.10.0: an [image editing, sizes and batches preview](docs/editing.md) with image-to-image, inpainting, image-to-video, seven sizes, negative prompts, and GUI batches with ZIP export.
 
 Generate images with your own Kaggle GPU quota. Start the launcher, enter your Kaggle username and API key, and create in a lightweight local interface. Model downloads, loading, and inference run in the cloud.
 
@@ -185,9 +185,9 @@ GET http://127.0.0.1:8787/v1/studio/usage
 Authorization: Bearer <local API key>
 ```
 
-## License
+## License and commercial use
 
-Original project code and documentation are licensed under the [MIT License](LICENSE): use, modify and distribute them freely, including commercially, keeping the copyright notice and license text. Releases up to 0.10.0 were published under PolyForm Noncommercial 1.0.0.
+Original project code and documentation use **PolyForm Noncommercial 1.0.0**. Noncommercial uses permitted by the license are free of charge; modification and redistribution are allowed under its terms. Retain the license and [NOTICE](NOTICE) when redistributing. Commercial uses outside those permissions require a separate written license before use; see [Commercial licensing](COMMERCIAL.md). The [LICENSE](LICENSE) defines the permitted purposes.
 
 Third-party dependencies, model weights and separately licensed materials retain their own licenses.
 

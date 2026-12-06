@@ -2,6 +2,7 @@
 
 所有生成都在你自己的 Kaggle 会话上进行，以下功能已在 Kaggle 双 T4 上实测。All generation runs on your own Kaggle session; everything below was tested on Kaggle dual T4.
 
+- **0.11.1：更长上下文**：可选 256K / 512K / 100 万上下文，超过 128K 自动用 8 位 KV 缓存；Qwen4-35B-A3B Q4_K_M 在 128K 下 28.9 token/秒，6.5 万 token 长文 77.6 秒读完。双 T4 上建议 128K–256K。
 - **0.11.0：Qwen4-35B-A3B**：双 T4 实测 `Qwen4-35B-A3B:Q4_K_M` 33.5 token/秒、自动选择的 Q6_K_XL 22.5 token/秒，工具调用通过；支持分片发布的大模型；模型名加 `:量化` 可指定版本；编程工具使用 32K 上下文。
 - **语言模型（预览）**：聊天页 `/chat` 与 OpenAI 兼容接口 `/v1/chat/completions`。输入模型名（如 Qwen3-8B、Qwen3-30B-A3B），自动从 Hugging Face 选出能放进双 T4 的最佳 GGUF 量化版本：Qwen3-8B 约 27–37 token/秒，Qwen3-30B-A3B 约 55–66 token/秒。支持工具调用和图片输入，也可以在不占 GPU 额度的 CPU 会话上运行（Qwen3-30B-A3B 约 5 token/秒）。
 - **多个 Kaggle 账号**：保存并切换账号，切换不会结束其他账号的会话。账号需分别属于不同的人。
@@ -9,6 +10,7 @@
 - **图片与视频**：图生图、局部编辑（橡皮擦、撤销、羽化）、图生视频（首帧，LTX 还支持首尾帧）、更多尺寸、负面提示词、批量与 ZIP、取消排队任务。
 - **安卓 App（预览）**：与桌面版相同的界面，包括聊天页。
 
+- **0.11.1: longer contexts**: 256K, 512K and 1M, with an 8-bit KV cache above 128K; Qwen4-35B-A3B Q4_K_M at 128K runs 28.9 tok/s and read a 65K-token prompt in 77.6 s. On dual T4, 128K–256K is recommended.
 - **0.11.0: Qwen4-35B-A3B** measured on dual T4: `Qwen4-35B-A3B:Q4_K_M` 33.5 tok/s, the automatic Q6_K_XL 22.5 tok/s, tool calls working; models published in split files; `:QUANT` pins a build; 32K context for coding tools.
 - **Language models (preview):** a chat page and an OpenAI-compatible `/v1/chat/completions`. Enter a model name and the best GGUF build that fits dual T4 is chosen from Hugging Face (Qwen3-8B 27–37 tok/s, Qwen3-30B-A3B 55–66 tok/s). Tool calls, image input, and a CPU-only session that uses no GPU quota (about 5 tok/s for Qwen3-30B-A3B).
 - **Several Kaggle accounts**, switched without ending the other sessions (each account must belong to a different person).

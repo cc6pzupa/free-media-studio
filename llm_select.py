@@ -83,6 +83,13 @@ def kv_bytes_per_token(config):
     head_dim = config.get('head_dim') or (config.get('hidden_size') // heads if heads and config.get('hidden_size') else None)
     if not (layers and kv_heads and head_dim):
         return None
+    # Hybrid models (Qwen3.5/3.6, Qwen3-Next) keep a KV cache only in their full-attention
+    # layers; the linear-attention layers hold a small fixed state instead.
+    types = config.get('layer_types')
+    if isinstance(types, list) and types and any(t == 'full_attention' for t in types) and any(t != 'full_attention' for t in types):
+        layers = sum(t == 'full_attention' for t in types)
+    elif isinstance(config.get('full_attention_interval'), int) and config['full_attention_interval'] > 1:
+        layers = max(1, layers // config['full_attention_interval'])
     return 2 * layers * kv_heads * head_dim * 2
 
 

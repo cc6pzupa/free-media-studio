@@ -55,6 +55,11 @@ def loaded_name(status):
     return model.get('name')
 
 
+# Coding tools (OpenCode, Aider, Continue) send long system prompts and files:
+# a model loaded for an API request gets the largest context.
+API_CONTEXT = 32768
+
+
 def _ensure_model(client, requested, on_event=None):
     """Load the requested model unless it (or nothing in particular) is asked for."""
     status = client.llm_status()
@@ -66,7 +71,7 @@ def _ensure_model(client, requested, on_event=None):
         if not current:
             raise LlmError('还没有加载语言模型。请在请求的 model 中填写模型名，例如 Qwen3-8B，或先在聊天页选择模型。')
         return current
-    client.llm_prepare(wanted, on_event=on_event or (lambda event: None))
+    client.llm_prepare(wanted, API_CONTEXT, on_event=on_event or (lambda event: None))
     return wanted
 
 

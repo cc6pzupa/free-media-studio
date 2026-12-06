@@ -48,6 +48,11 @@ class Parsing(unittest.TestCase):
         self.assertEqual(s.kv_bytes_per_token(QWEN3_32B), 2 * 64 * 8 * 128 * 2)
         self.assertEqual(s.kv_bytes_per_token({'text_config': QWEN3_32B}), 262144)
         self.assertIsNone(s.kv_bytes_per_token({}))
+        hybrid = {'num_hidden_layers': 40, 'num_attention_heads': 16, 'num_key_value_heads': 2, 'head_dim': 256,
+                  'layer_types': (['linear_attention'] * 3 + ['full_attention']) * 10}
+        self.assertEqual(s.kv_bytes_per_token({'text_config': hybrid}), 2 * 10 * 2 * 256 * 2)
+        interval = dict(hybrid, layer_types=None, full_attention_interval=4)
+        self.assertEqual(s.kv_bytes_per_token(interval), 2 * 10 * 2 * 256 * 2)
         self.assertEqual(s.active_fraction(QWEN3_32B), 1.0)
         self.assertLess(s.active_fraction(QWEN3_30B_A3B), 0.2)
 

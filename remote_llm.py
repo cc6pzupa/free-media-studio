@@ -26,6 +26,9 @@ import urllib.request
 ROOT = '/kaggle/temp/cc-llm'
 HOST = '127.0.0.1:11434'
 BASE = 'http://' + HOST
+# Above 128K the KV cache is stored in 8 bits: half the memory, nearly the same output.
+LONG_CONTEXT = 131072
+KV_Q8 = {'OLLAMA_FLASH_ATTENTION': '1', 'OLLAMA_KV_CACHE_TYPE': 'q8_0'}
 
 
 def _request(path, body=None, timeout=60):
@@ -94,6 +97,7 @@ class LlmRuntime:
         os.makedirs(ROOT, exist_ok=True)
         env = dict(os.environ, OLLAMA_HOST=HOST, OLLAMA_MODELS=os.path.join(ROOT, 'models'),
                    OLLAMA_CONTEXT_LENGTH=str(context), OLLAMA_KEEP_ALIVE='-1', OLLAMA_NUM_PARALLEL='1',
+                   **(KV_Q8 if context > LONG_CONTEXT else {}),
                    OLLAMA_MAX_LOADED_MODELS='1')
         log = open(os.path.join(ROOT, 'ollama.log'), 'ab')
         self.proc = subprocess.Popen(['ollama', 'serve'], stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
@@ -175,7 +179,7 @@ class LlmRuntime:
         select = select or llm_select
         hw = hardware()
         self._emit('searching', message='正在 Hugging Face 上查找最合适的量化版本。')
-        best, considered = select.find(name, hw, context)
+        best, considered = select.find(name, hw, context, kv_scale=0.5 if context > LONG_CONTEXT else 1.0)
         options = []
         for entry in considered:
             for option in entry['options']:
@@ -269,7 +273,8 @@ class LlmRuntime:
         body = dict(body, model=self.model, stream=True, stream_options={'include_usage': True})
         started = time.time()
         try:
-            with _request('/v1/chat/completions', body, timeout=3600) as response:
+            # Reading a very long prompt sends nothing for a long time (about 850 tok/s on T4).
+            with _request('/v1/chat/completions', body, timeout=4 * 3600) as response:
                 for raw in response:
                     line = raw.decode('utf-8', 'replace').strip()
                     if not line.startswith('data:'):

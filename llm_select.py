@@ -252,13 +252,14 @@ def rank_repos(name, repos):
     return [repo for _, repo in sorted(enumerate(repos), key=key)]
 
 
-def find(name, hardware, context=8192, max_repos=4, single_file=False):
+def find(name, hardware, context=8192, max_repos=4, single_file=False, kv_scale=1.0):
     """Search Hugging Face and return the chosen build with its repository and alternatives.
 
     single_file: skip builds split across several files. The runtime downloads and
     merges split builds itself (Ollama cannot pull them), so they are kept by default:
     large models such as Qwen4-35B-A3B are published only in split files.
     A quantization after a colon (Qwen4-35B-A3B:Q4_K_M) keeps only builds of it.
+    kv_scale: KV cache size relative to fp16 (0.5 for an 8-bit cache).
     """
     name, _, wanted_quant = name.partition(':')
     if name.lower().endswith('gguf') and '/' in name:
@@ -279,7 +280,7 @@ def find(name, hardware, context=8192, max_repos=4, single_file=False):
         if not builds:
             continue
         config = base_config(name, repo) or {}
-        chosen, options = choose(builds, hardware, config, context)
+        chosen, options = choose(builds, hardware, config, max(2048, int(context * kv_scale)))
         considered.append({'repo': repo, 'options': [dict({k: o[k] for k in ('quant', 'first', 'bytes', 'placement', 'tok_per_s')},
                                                             files=list(o.get('files') or [o['first']])) for o in options]})
         if chosen and best is None:

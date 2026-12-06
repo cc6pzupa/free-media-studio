@@ -19,7 +19,9 @@ def _sh(c):
     try:return subprocess.run(c,shell=True,capture_output=True,text=True,timeout=60).stdout[-1500:]
     except Exception as e:return repr(e)
 info={'free':_sh('free -m'),'ollama':_sh('ps -eo pid,rss,cmd | grep -i [o]llama'),'gpu':_sh('nvidia-smi --query-gpu=memory.used --format=csv'),
-      'disk':_sh('df -h /kaggle/temp /tmp'),'ld':_sh('cat /etc/ld.so.conf.d/* 2>/dev/null | head -20'),'dmesg':_sh('dmesg 2>/dev/null | tail -15')}
+      'disk':_sh('df -h /kaggle/temp /tmp'),'ld':_sh('cat /etc/ld.so.conf.d/* 2>/dev/null | head -20'),'dmesg':_sh('dmesg 2>/dev/null | tail -15'),
+      'ollama_version':_sh('ollama --version 2>&1'),'ollama_log':_sh('grep -v "^\\[GIN\\]" /kaggle/temp/cc-llm/ollama.log | tail -40'),
+      'ollama_list':_sh('OLLAMA_HOST=127.0.0.1:11434 ollama list 2>&1')}
 import imageio_ffmpeg
 exe=imageio_ffmpeg.get_ffmpeg_exe()
 info['ffmpeg_version']=_sh(exe+' -version | head -2')

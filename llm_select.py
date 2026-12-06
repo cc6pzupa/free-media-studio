@@ -98,6 +98,13 @@ def kv_bytes_per_token(config):
     return 2 * layers * kv_heads * head_dim * 2
 
 
+def max_context(config):
+    """The longest context the model was trained for, from config.json (None if unknown)."""
+    config = config.get('text_config') or config
+    value = config.get('max_position_embeddings')
+    return int(value) if isinstance(value, int) and value > 0 else None
+
+
 def active_fraction(config):
     """Share of weights read per token: below 1 for mixture-of-experts models."""
     config = config.get('text_config') or config
@@ -276,5 +283,6 @@ def find(name, hardware, context=8192, max_repos=4, single_file=False):
         considered.append({'repo': repo, 'options': [dict({k: o[k] for k in ('quant', 'first', 'bytes', 'placement', 'tok_per_s')},
                                                             files=list(o.get('files') or [o['first']])) for o in options]})
         if chosen and best is None:
-            best = dict(chosen, repo=repo, kv_bytes_per_token=kv_bytes_per_token(config), moe=active_fraction(config) < 1)
+            best = dict(chosen, repo=repo, kv_bytes_per_token=kv_bytes_per_token(config), moe=active_fraction(config) < 1,
+                        max_context=max_context(config))
     return best, considered

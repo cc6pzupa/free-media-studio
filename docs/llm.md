@@ -6,7 +6,7 @@
 
 聊天页 `/chat`（图片页左侧、视频页和画廊顶部都有入口）：
 
-1. 输入模型名称，例如 `Qwen3-8B`、`Qwen3-32B`、`Qwen3-30B-A3B`，或 Hugging Face 仓库 `Qwen/Qwen3-8B-GGUF`。
+1. 输入模型名称，例如 `Qwen3-8B`、`Qwen3-32B`、`Qwen4-35B-A3B`，或 Hugging Face 仓库 `Qwen/Qwen3-8B-GGUF`。名称后加冒号和量化版本可固定版本，例如 `Qwen4-35B-A3B:Q4_K_M`（更快）。
 2. 点 **查找并加载**。Kaggle 会话在 Hugging Face 上查找这个模型的 GGUF 量化版本，按文件大小和上下文长度估算显存与内存，自动选出能放进本会话、质量最高的一个，然后下载并加载。
 3. 卡片显示所选版本、运行位置（全部在 GPU / GPU + 内存 / 仅 CPU）和预计速度；**其他版本** 可以改用更快或质量更高的版本。
 
@@ -30,6 +30,7 @@
 | Qwen3-30B-A3B Q6_K（自动选择，混合专家） | GPU | 57–58 token/秒 |
 | Qwen3-30B-A3B Q4_K_M | GPU | 63–66 token/秒 |
 | Qwen4-35B-A3B UD-Q6_K_XL（自动选择，52.2 GB，分片发布） | GPU 57% + 内存 | 22.5 token/秒，首字 0.9 秒，工具调用通过 |
+| Qwen4-35B-A3B UD-Q4_K_M（写作 `Qwen4-35B-A3B:Q4_K_M`，35.2 GB） | GPU 23.3 GB + 内存 | 33.5 token/秒，首字 0.8 秒，工具调用通过 |
 
 首次加载包括下载：Qwen4-35B-A3B Q6_K_XL（52.2 GB，两个分片）约 15 分钟；Qwen3-8B Q8_0 约 4 分钟，Qwen3-30B-A3B Q6_K（25 GB）约 7–11 分钟；同一会话内再次使用直接复用。
 
@@ -86,7 +87,7 @@ CPU 会话适合混合专家模型：Qwen3-30B-A3B 自动选择 Q5_K_M，实测 
 
 ## English
 
-**Language models.** Open `/chat`, enter a model name (`Qwen3-8B`, `Qwen3-32B`, `Qwen3-30B-A3B`) or a GGUF repository, and select **Find and load**. The Kaggle session searches Hugging Face for GGUF builds of that model, estimates GPU and RAM needs from the file sizes and context length, and loads the highest-quality build that fits: all on the GPUs if possible, otherwise split with RAM, or CPU only. Only the original model and plain conversions are considered. Ollama runs the model and spreads it across both T4s and RAM. Measured on dual T4: Qwen3-8B 27 tok/s at Q8_0 and 33–37 tok/s at Q4_K_M on GPU, 6.4 tok/s half on CPU, 3.6 tok/s CPU only; the mixture-of-experts Qwen3-30B-A3B 57–58 tok/s at Q6_K and 63–66 tok/s at Q4_K_M; Qwen4-35B-A3B at UD-Q6_K_XL (52.2 GB, 57% on the GPUs, the rest in RAM) 22.5 tok/s with working tool calls. Builds published only as split files, which Ollama cannot pull, are downloaded straight into one file (the session has about 73 GB of disk). Models loaded through the API get a 32K context for coding tools. Language, image and video models replace each other on one session.
+**Language models.** Open `/chat`, enter a model name (`Qwen3-8B`, `Qwen3-32B`, `Qwen3-30B-A3B`) or a GGUF repository, and select **Find and load**. The Kaggle session searches Hugging Face for GGUF builds of that model, estimates GPU and RAM needs from the file sizes and context length, and loads the highest-quality build that fits: all on the GPUs if possible, otherwise split with RAM, or CPU only. Only the original model and plain conversions are considered. Ollama runs the model and spreads it across both T4s and RAM. Measured on dual T4: Qwen3-8B 27 tok/s at Q8_0 and 33–37 tok/s at Q4_K_M on GPU, 6.4 tok/s half on CPU, 3.6 tok/s CPU only; the mixture-of-experts Qwen3-30B-A3B 57–58 tok/s at Q6_K and 63–66 tok/s at Q4_K_M; Qwen4-35B-A3B at UD-Q6_K_XL (52.2 GB, 57% on the GPUs, the rest in RAM) 22.5 tok/s and at UD-Q4_K_M (`Qwen4-35B-A3B:Q4_K_M`, 35.2 GB) 33.5 tok/s, both with working tool calls. A quantization after a colon pins that build. Builds published only as split files, which Ollama cannot pull, are downloaded straight into one file (the session has about 73 GB of disk). Models loaded through the API get a 32K context for coding tools. Language, image and video models replace each other on one session.
 
 **OpenAI-compatible API.** `POST /v1/chat/completions` (streaming or not) and `GET /v1/models` with the local API key. Naming another model in `model` loads it first. Tool calls (`tools`, `tool_choice`, tool messages; verified with Qwen3-8B) and image input (base64 `image_url`, PNG/JPEG/WebP, up to 8 per message, for vision models such as gemma-3-4b-it) are supported, as is `response_format: json_object`. **CPU session:** choose it under Run on to run the model on a CPU-only Kaggle session (no GPU quota), beside the GPU session; Qwen3-30B-A3B Q5_K_M ran at 5.4 tok/s. The key stays the same only when the account is saved with Remember.
 

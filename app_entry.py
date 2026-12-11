@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-VERSION='0.11.1'
+VERSION='0.11.2'
 
 
 def main():

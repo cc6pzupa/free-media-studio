@@ -1,5 +1,10 @@
 # 更新记录 / Changelog
 
+## 0.11.2（预览 / preview）
+
+- **无审查版模型**：可按全名加载改版模型，例如 `OpenUncensored/Qwen4-35B-A3B-Uncensored:Q4_K_M`（Qwen4-35B-A3B 用 abliteration 去掉拒答），双 T4 实测 29.5 token/秒，工具调用通过；显存估算沿模型卡里的来源模型查找；LoRA 等附属文件不会被当作模型。聊天页模型名输入框加了常用模型提示。
+- **Uncensored variants** load by their full name, e.g. `OpenUncensored/Qwen4-35B-A3B-Uncensored:Q4_K_M`: 29.5 tok/s on dual T4 with working tool calls; memory estimates follow the source model named in the card; LoRA and similar companion files are skipped. The chat page suggests common model names.
+
 ## 0.11.1（预览 / preview）
 
 - **更长的上下文**：聊天页可选到 256K、512K 和 100 万（不超过模型训练长度）；超过 128K 时 KV 缓存自动用 8 位，显存估算同步减半。

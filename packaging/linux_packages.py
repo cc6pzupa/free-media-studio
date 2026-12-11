@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='0.11.1'
+VERSION='0.11.2'
 
 def main():
     stage=ROOT/'build/linux-package'

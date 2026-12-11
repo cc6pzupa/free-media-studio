@@ -26,8 +26,8 @@ android {
         applicationId = "com.ccmedia.studio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1101
-        versionName = "0.11.1"
+        versionCode = 1102
+        versionName = "0.11.2"
         ndk {
             // Phones are arm64; x86_64 is for the emulator smoke test.
             abiFilters += listOf("arm64-v8a", "x86_64")

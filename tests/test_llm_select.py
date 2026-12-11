@@ -183,5 +183,49 @@ class Repositories(unittest.TestCase):
         self.assertEqual(best['kv_bytes_per_token'], 2 * 80 * 8 * 128 * 2)  # from the public mirror
 
 
+    def test_uncensored_variant_by_its_owner(self):
+        """OpenUncensored/Qwen4-35B-A3B-Uncensored: its own GGUF first, bartowski's kept,
+        same-named builds of other variants after; LoRA, MTP and projector files skipped;
+        the KV cache size comes from the source model named in the card."""
+        hybrid = {'num_hidden_layers': 40, 'full_attention_interval': 4, 'num_key_value_heads': 2, 'head_dim': 256,
+                  'num_attention_heads': 16, 'num_experts': 256, 'num_experts_per_tok': 8, 'max_position_embeddings': 1048576}
+        def get(url, timeout=30):
+            if '/api/models?' in url:
+                return [{'id': 'AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF'}, {'id': 'OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF'},
+                        {'id': 'bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF'}, {'id': 'x/Qwen4-35B-A3B-Uncensored-RP-GGUF'}]
+            if url.endswith('/tree/main?recursive=true'):
+                return files(('Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf', 36.0 * GB), ('mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf', 1.3 * GB),
+                             ('Qwen4-35B-A3B-Uncensored-LoRA-F16.gguf', 0.1 * GB), ('mmproj-BF16.gguf', 0.9 * GB))
+            if url.endswith('OpenUncensored/Qwen4-35B-A3B-Uncensored/resolve/main/config.json'):
+                return hybrid
+            raise OSError(url)
+        original = s._get
+        s._get = get
+        try:
+            best, considered = s.find('OpenUncensored/Qwen4-35B-A3B-Uncensored:Q4_K_M', T4X2, max_repos=4)
+        finally:
+            s._get = original
+        self.assertEqual([c['repo'] for c in considered][:2], ['OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF',
+                                                               'bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF'])
+        self.assertNotIn('x/Qwen4-35B-A3B-Uncensored-RP-GGUF', [c['repo'] for c in considered])
+        self.assertEqual(best['files'], ['Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf'])
+        self.assertEqual(best['max_context'], 1048576)
+
+    def test_config_from_the_base_model_in_the_card(self):
+        def get(url, timeout=30):
+            if url.endswith('/api/models/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF'):
+                return {'tags': ['gguf', 'base_model:Qwen/Qwen4-35B-A3B', 'base_model:quantized:Qwen/Qwen4-35B-A3B']}
+            if url.endswith('Qwen/Qwen4-35B-A3B/resolve/main/config.json'):
+                return {'num_hidden_layers': 40}
+            raise OSError(url)
+        original = s._get
+        s._get = get
+        try:
+            config = s.base_config('Qwen4-35B-A3B-Uncensored', 'AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF')
+        finally:
+            s._get = original
+        self.assertEqual(config, {'num_hidden_layers': 40})
+
+
 if __name__ == '__main__':
     unittest.main()

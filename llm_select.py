@@ -33,7 +33,7 @@ MIN_GOOD_BITS = 3.9
 # Publishers that convert many models carefully; the model's own organization ranks first.
 # Companion files published next to a model: vision projectors, importance matrices,
 # multi-token-prediction and draft heads.
-NOT_MODEL = ('mmproj', 'imatrix', 'mtp', 'draft', 'vision', 'projector', 'encoder')
+NOT_MODEL = ('mmproj', 'imatrix', 'mtp', 'draft', 'vision', 'projector', 'encoder', 'lora', '-ple-')
 
 TRUSTED = ('unsloth', 'bartowski', 'lmstudio-community', 'ggml-org', 'mradermacher')
 
@@ -214,6 +214,26 @@ def base_config(name, repo):
             return _get(HF + '/%s/resolve/main/config.json' % candidate, 15)
         except Exception:
             continue
+    # Variants (uncensored, abliterated) and converters name the source model in their
+    # card: follow base_model up to two steps, e.g. a GGUF of OpenUncensored/...-Uncensored,
+    # itself made from Qwen/Qwen4-35B-A3B.
+    queue, seen = [repo], set(candidates)
+    for _ in range(2):
+        parents = []
+        for current in queue:
+            try:
+                tags = _get(HF + '/api/models/' + current, 15).get('tags') or []
+            except Exception:
+                continue
+            parents += [tag.split(':', 2)[-1] for tag in tags
+                        if tag.startswith('base_model:') and tag.count(':') == 1 or tag.startswith(('base_model:finetune:', 'base_model:quantized:', 'base_model:merge:'))]
+        queue = [parent for parent in dict.fromkeys(parents) if parent not in seen]
+        for parent in queue:
+            seen.add(parent)
+            try:
+                return _get(HF + '/%s/resolve/main/config.json' % parent, 15)
+            except Exception:
+                continue
     return None
 
 

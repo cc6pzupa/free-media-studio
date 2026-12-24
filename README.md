@@ -21,9 +21,9 @@
 
 ## 安装包与历史画廊
 
-从 [Releases](https://github.com/cc6pzupa/free-media-studio/releases) 下载 Windows、macOS Intel / Apple Silicon 或 Linux deb/rpm 安装包，内含 Python 运行环境。图片与视频工作台提供历史画廊，支持搜索、收藏、预览和下载。[安装与画廊说明](docs/installers.md)
+从 [Releases](https://github.com/cc6pzupa/free-media-studio/releases) 下载 Windows、macOS Intel / Apple Silicon 或 Linux deb/rpm 安装包，内含 Python 运行环境。图片与视频工作台提供历史画廊，支持搜索、收藏、预览、下载和同参数再创作。[安装与画廊说明](docs/installers.md)
 
-**语言模型、多账号与本机 AI 工具（预览）**：在 Kaggle 上运行大模型，自动从 Hugging Face 选择最合适的量化版本；聊天页与 OpenAI 兼容接口；保存多个账号并切换（不中断会话）；一键接入本机的 OpenCode、Aider、Continue 等工具。[说明](docs/llm.md)
+**语言模型、多账号与本机 AI 工具（预览）**：在 Kaggle 上运行大模型，自动从 Hugging Face 选择最合适的量化版本；聊天页可传 PDF、Word、Excel、PPT、代码等文件，自动保存多个对话；提供 OpenAI 兼容接口；保存多个账号并切换（不中断会话）；一键接入本机的 OpenCode、Aider、Continue 等工具。[说明](docs/llm.md)
 
 **安卓（预览）**：Android 10+ 64 位手机可安装 APK，界面与桌面版相同，生成仍在 Kaggle 上进行。[安卓说明](docs/android.md)
 
@@ -53,7 +53,7 @@ macOS / Linux 使用 `python3 launch.py`。Windows 安装 Python 时勾选 **Add
 
 新注册的账号也可从零使用：完成 Kaggle 手机验证、确认有可用 GPU 额度，再创建 API Key。无需已有 Dataset、权重或 Jupyter 地址，程序自动准备。
 
-1. 打开左侧 **账号与连接**。
+1. 打开应用；首次使用会自动弹出账号设置（之后在 **设置 → 账号与连接**）。
 2. 填写 Kaggle 个人主页中的**用户名**，以及自己的 **API Key / API Token**。
 3. 保持 **自动加速 · 双卡优先** 和 **空闲保活 15 分钟**，勾选 **记住账号配置**，点击 **保存连接**。
 4. 回到创作工作台，选择模型，输入画面描述，点击 **生成图片**。

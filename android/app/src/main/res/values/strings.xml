@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">CC Media Studio</string>
     <string name="channel_name">Studio service</string>
+    <string name="done_channel_name">Finished images and videos</string>
     <string name="running">Running. Exit here to release the Kaggle session.</string>
     <string name="releasing">Releasing the Kaggle session…</string>
     <string name="exit">Exit</string>

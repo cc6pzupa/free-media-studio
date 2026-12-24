@@ -6,6 +6,7 @@ import webbrowser
 from urllib.request import urlopen
 
 from easy_gateway import create_server
+from studio_core import state_directory
 
 
 def main(argv=None):
@@ -45,8 +46,10 @@ def main(argv=None):
             try:
                 import webview
                 webview.create_window('CC Media Studio', address, width=1300, height=880,
-                    min_size=(980, 700), background_color='#f5f6fa')
-                webview.start()
+                    min_size=(420, 600), background_color='#f5f5fa')
+                # Off by default: saving results, and keeping the theme, language and drafts.
+                webview.settings['ALLOW_DOWNLOADS'] = True
+                webview.start(private_mode=False, storage_path=str(state_directory() / 'webview'))
             except Exception:
                 print('原生窗口暂不可用，改用本机浏览器界面。', flush=True)
                 use_browser = True

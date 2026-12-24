@@ -32,6 +32,9 @@ class FakeTransport:
             self.backend._output(line)
         return output
 
+    def interrupt(self):
+        self.interrupts = getattr(self, 'interrupts', 0) + 1
+
     def close(self):
         pass
 
@@ -49,6 +52,30 @@ INFO = {'name': 'Qwen3-8B', 'tag': 'hf.co/Qwen/Qwen3-8B-GGUF:Q8_0', 'repo': 'Qwe
 
 
 class SessionBackend(unittest.TestCase):
+    def test_stop_interrupts_a_chat_and_nothing_else(self):
+        backend, transport = backend_with(['CC_LLM_READY:' + json.dumps(INFO) + '\n',
+                                           'CC_LLM_SSE:{"choices":[]}\nCC_LLM_DONE:{"stopped":true}\n'])
+        # An image job may be running in the same kernel: it must not be interrupted.
+        backend.stop()
+        backend.prepare('Qwen3-8B', progress=lambda event: backend.stop())
+        self.assertEqual(getattr(transport, 'interrupts', 0), 0)
+        final = backend.chat({'messages': [{'role': 'user', 'content': 'hi'}]}, lambda chunk: backend.stop())
+        self.assertEqual(final, {'stopped': True})
+        self.assertEqual(transport.interrupts, 1)
+
+    def test_an_interrupted_cell_ends_normally(self):
+        import contextlib
+        import io
+        from llm_session import LLM_MODEL_ID, chat_code
+
+        class Runtime:
+            def chat(self, body):
+                raise KeyboardInterrupt
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            exec(chat_code({'messages': []}), {'_CC_MODEL_ID': LLM_MODEL_ID, '_CC_LLM': Runtime()})
+        self.assertIn('CC_LLM_DONE:{"stopped": true}', out.getvalue())
+
     def test_prepare_reports_progress_and_returns_the_model(self):
         backend, transport = backend_with([
             'COMFY_PROGRESS:{"phase":"download","percent":40.0}\nCC_LLM_READY:' + json.dumps(INFO) + '\n'])

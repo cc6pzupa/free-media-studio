@@ -3,9 +3,11 @@ package com.ccmedia.studio;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -16,7 +18,10 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.MimeTypeMap;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -31,6 +36,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /** Shows the local GUI served by {@link StudioService} in a WebView. */
 public class MainActivity extends Activity {
@@ -57,7 +64,6 @@ public class MainActivity extends Activity {
         current = new WeakReference<>(this);
         savedWebState = state == null ? null : state.getBundle("web");
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(0xf5, 0xf6, 0xfa));
         // targetSdk 35 draws edge to edge; keep the page clear of the system bars and keyboard.
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -76,6 +82,7 @@ public class MainActivity extends Activity {
         message.setTextColor(Color.rgb(0x60, 0x64, 0x7a));
         root.addView(message, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        showTheme(systemDark(this));
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
@@ -83,6 +90,60 @@ public class MainActivity extends Activity {
         StudioService.exiting = false;
         startForegroundService(new Intent(this, StudioService.class));
         waitForServer();
+    }
+
+    static boolean systemDark(Context context) {
+        return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Colours the area behind the system bars like the page, with readable icons on it. */
+    @SuppressWarnings("deprecation")
+    void showTheme(boolean dark) {
+        int color = dark ? Color.rgb(0x1a, 0x1c, 0x26) : Color.WHITE;
+        root.setBackgroundColor(color);
+        Window window = getWindow();
+        window.setStatusBarColor(color);
+        window.setNavigationBarColor(color);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = window.getInsetsController();
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (bars != null) bars.setSystemBarsAppearance(dark ? 0 : light, light);
+        } else {
+            window.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('cc-system-theme'))", null);
+    }
+
+    /** A picker that honours every accepted type and multiple selection; the default one uses only the first type. */
+    private static Intent filePicker(WebChromeClient.FileChooserParams params) {
+        Set<String> types = new LinkedHashSet<>();
+        for (String accept : params.getAcceptTypes()) {
+            for (String part : accept.split(",")) {
+                String type = part.trim();
+                if (type.startsWith(".")) type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(type.substring(1).toLowerCase());
+                if (type != null && type.contains("/")) types.add(type);
+            }
+        }
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(types.size() == 1 ? types.iterator().next() : "*/*");
+        if (types.size() > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+        return intent;
+    }
+
+    private static Uri[] pickedFiles(int result, Intent data) {
+        if (result != RESULT_OK || data == null) return null;
+        if (data.getClipData() != null) {
+            Uri[] files = new Uri[data.getClipData().getItemCount()];
+            for (int i = 0; i < files.length; i++) files[i] = data.getClipData().getItemAt(i).getUri();
+            return files;
+        }
+        return data.getData() == null ? null : new Uri[]{data.getData()};
     }
 
     private void waitForServer() {
@@ -139,7 +200,7 @@ public class MainActivity extends Activity {
                 if (pendingFiles != null) pendingFiles.onReceiveValue(null);
                 pendingFiles = callback;
                 try {
-                    startActivityForResult(params.createIntent(), FILE_CHOOSER);
+                    startActivityForResult(filePicker(params), FILE_CHOOSER);
                 } catch (ActivityNotFoundException failure) {
                     pendingFiles = null;
                     return false;
@@ -205,7 +266,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == FILE_CHOOSER && pendingFiles != null) {
-            pendingFiles.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            pendingFiles.onReceiveValue(pickedFiles(result, data));
             pendingFiles = null;
         }
     }
@@ -215,8 +276,13 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (fullscreen != null) {
             web.getWebChromeClient().onHideCustomView();
-        } else if (web != null && web.canGoBack()) {
-            web.goBack();
+        } else if (web != null) {
+            // An open dialog or panel closes first, as in other apps.
+            web.evaluateJavascript("!!(window.CC&&CC.back&&CC.back())", closed -> {
+                if ("true".equals(closed) || web == null) return;
+                if (web.canGoBack()) web.goBack();
+                else moveTaskToBack(true);
+            });
         } else {
             // Keep the service and any running job alive; exit from the notification.
             moveTaskToBack(true);
@@ -239,6 +305,7 @@ public class MainActivity extends Activity {
         if (web != null) {
             web.removeJavascriptInterface("CCAndroid");
             web.destroy();
+            web = null;
         }
         if (current.get() == this) current = new WeakReference<>(null);
         super.onDestroy();

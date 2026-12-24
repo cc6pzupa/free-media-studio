@@ -165,7 +165,8 @@ class StudioClient:
                 raise StudioHTTPError(response.status_code,message)
             final=None
             try:
-                for line in response.iter_lines():
+                # The default reads 512 bytes at a time, which holds words back until more arrive.
+                for line in response.iter_lines(chunk_size=1):
                     if not line:continue
                     event=json.loads(line)
                     if event.get('type') in ('done','error'):final=event;break
@@ -197,6 +198,9 @@ class StudioClient:
 
     def llm_chat(self,body,on_event):
         return self._stream('/llm/chat',body,on_event)
+
+    def llm_stop(self):
+        return self._request('POST','/llm/stop',{'stop':True})
 
     def history(self,query_string=''):
         return self._request('GET','/history'+('?' + query_string if query_string else ''))

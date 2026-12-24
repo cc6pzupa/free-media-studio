@@ -1,6 +1,6 @@
 """Language-model routes of the local GUI server.
 
-GUI (page session key):  GET /llm/status, POST /llm/prepare, POST /llm/chat
+GUI (page session key):  GET /llm/status, POST /llm/prepare, /llm/chat, /llm/stop
 OpenAI-compatible (local API key):  GET /v1/models, POST /v1/chat/completions
 
 Requests are forwarded to the shared local worker, which runs the model on
@@ -15,6 +15,56 @@ from studio_client import LlmError, StudioClient, StudioHTTPError
 
 # Names that mean "whatever is loaded" rather than a Hugging Face model.
 LOADED_ALIASES = ('', 'default', 'kaggle', 'loaded', 'current')
+
+
+# Work that goes on after its page was closed or left: the last progress of a
+# model being loaded, and the answers being written, by conversation.
+PREPARING = {}
+REPLIES = {}
+
+
+class _Reply:
+    """Collects a streamed answer and saves it to its conversation at the end."""
+    def __init__(self, chat_id):
+        self.chat_id = chat_id
+        self.started = time.monotonic()
+        self.first = None
+        self.tokens = 0
+        self.state = {'content': '', 'reasoning': ''}
+        if chat_id:
+            REPLIES[chat_id] = self.state
+
+    def add(self, event):
+        if event.get('type') != 'chunk':
+            return
+        chunk = event['chunk']
+        self.tokens = (chunk.get('usage') or {}).get('completion_tokens') or self.tokens
+        for choice in chunk.get('choices') or []:
+            delta = choice.get('delta') or {}
+            text, thought = delta.get('content') or '', delta.get('reasoning') or delta.get('reasoning_content') or ''
+            if text or thought:
+                self.first = self.first or time.monotonic()
+                self.state['content'] += text
+                self.state['reasoning'] += thought
+
+    def finish(self, error=None):
+        if not self.chat_id:
+            return
+        messages = []
+        if self.state['content'] or self.state['reasoning']:
+            seconds = time.monotonic() - (self.first or self.started)
+            meta = '%d tok · %.1f tok/s' % (self.tokens, self.tokens / seconds) if self.tokens and seconds > 0 else ''
+            messages.append(dict(self.state, role='assistant', meta=meta))
+        if error:
+            messages.append({'role': 'error', 'content': error})
+        try:
+            if messages:
+                from chat_store import ChatStore
+                ChatStore().add_reply(self.chat_id, messages)
+        except (KeyError, ValueError, OSError):
+            pass  # the conversation was deleted meanwhile
+        finally:
+            REPLIES.pop(self.chat_id, None)
 
 
 def _read_json(handler, limit):
@@ -102,7 +152,7 @@ def handle_get(handler, path, ui_ok, api_ok, api_key=None, remembered=None):
             return True
         client = StudioClient(allow_job_inheritance=True)
         try:
-            handler.send(200, client.llm_status())
+            handler.send(200, dict(client.llm_status(), preparing=PREPARING.get('model')))
         except RuntimeError as error:
             handler.send(503, {'error': {'message': str(error)}})
         finally:
@@ -154,6 +204,20 @@ def handle_post(handler, path, ui_ok, api_ok, api_key=None, remembered=None):
         except (RuntimeError, OSError, ValueError) as error:
             emit({'type': 'error', 'message': str(error) if isinstance(error, (RuntimeError, ValueError)) else '无法运行安装命令。'})
         return True
+    if path == '/llm/stop':
+        if not ui_ok():
+            handler.send(401, {'error': {'message': '访问密钥无效'}})
+            return True
+        client = StudioClient(allow_job_inheritance=True)
+        try:
+            handler.send(200, client.llm_stop())
+        except StudioHTTPError as error:
+            handler.send(error.status_code, {'error': {'message': str(error)}})
+        except RuntimeError as error:
+            handler.send(503, {'error': {'message': str(error)}})
+        finally:
+            client.close()
+        return True
     if path in ('/llm/prepare', '/llm/chat'):
         if not ui_ok():
             handler.send(401, {'error': {'message': '访问密钥无效'}})
@@ -168,10 +232,33 @@ def handle_post(handler, path, ui_ok, api_ok, api_key=None, remembered=None):
         client = StudioClient(allow_job_inheritance=True)
         try:
             if path == '/llm/prepare':
-                model = client.llm_prepare(body.get('name'), body.get('context', 8192), body.get('choice'), emit, body.get('target', 'gpu'))
+                state = PREPARING['model'] = {'name': body.get('name'), 'event': {}}
+
+                def on_progress(event):
+                    state['event'] = event.get('event') or {}
+                    emit(event)
+                try:
+                    model = client.llm_prepare(body.get('name'), body.get('context', 8192), body.get('choice'), on_progress, body.get('target', 'gpu'))
+                finally:
+                    if PREPARING.get('model') is state:
+                        PREPARING.pop('model')
                 emit({'type': 'done', 'model': model})
             else:
-                final = client.llm_chat(body, emit)
+                chat_id = body.pop('chat_id', None)
+                reply = _Reply(chat_id if isinstance(chat_id, str) else None)
+
+                def on_chunk(event):
+                    reply.add(event)
+                    emit(event)
+                problem = None
+                try:
+                    final = client.llm_chat(body, on_chunk)
+                except (LlmError, StudioHTTPError, RuntimeError) as error:
+                    problem = str(error)
+                    raise
+                finally:
+                    # Saved before the page hears the end: it may be gone already.
+                    reply.finish(problem)
                 emit(final)
         except (LlmError, StudioHTTPError, RuntimeError) as error:
             emit({'type': 'error', 'message': str(error)})

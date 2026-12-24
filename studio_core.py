@@ -652,6 +652,12 @@ class StudioCore:
         body=chat_body(body)
         return self._llm_call(lambda backend:backend.llm_chat(body,on_chunk))
 
+    def llm_stop(self):
+        stop=getattr(self._llm_backend(),'llm_stop',None)
+        if not callable(stop):raise ValueError('当前模式不支持停止生成。')
+        stop()
+        return {'ok':True}
+
     def llm_status(self):
         with self.lock:backend=self.backend
         info=backend.llm_info() if callable(getattr(backend,'llm_info',None)) else None

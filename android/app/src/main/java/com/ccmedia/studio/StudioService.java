@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
@@ -30,6 +31,8 @@ public class StudioService extends Service {
     static final int PORT = 8787;
     private static final String CHANNEL = "studio";
     private static final int NOTIFICATION = 1;
+    private static final String DONE_CHANNEL = "done";
+    private static final int DONE_NOTIFICATION = 2;
     private static final long POLL_MS = 30_000;
 
     static volatile String url;
@@ -112,6 +115,22 @@ public class StudioService extends Service {
     @Override
     public void onTimeout(int startId, int foregroundServiceType) {
         stopSelf();
+    }
+
+    static void notifyDone(Context context, String title, String text) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(DONE_CHANNEL,
+                context.getString(R.string.done_channel_name), NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent open = PendingIntent.getActivity(context, 2,
+                new Intent(context, MainActivity.class).putExtra("page", "gallery"),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        manager.notify(DONE_NOTIFICATION, new Notification.Builder(context, DONE_CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build());
     }
 
     private Notification notification(String text) {

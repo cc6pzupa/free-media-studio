@@ -128,6 +128,14 @@ class JupyterTransport:
         finally:
             ws.close()
 
+    def interrupt(self):
+        """Send the running cell a KeyboardInterrupt; the kernel and its model stay."""
+        if not self.kernel_id:
+            return
+        r = requests.post(self.base + '/api/kernels/' + quote(self.kernel_id, safe='') + '/interrupt',
+                          headers=dict(self.http.headers), timeout=30)
+        r.raise_for_status()
+
     def close(self):
         if self.kernel_id and self.shutdown_on_close:
             r = self.http.delete(self.base + '/api/kernels/' + quote(self.kernel_id, safe=''), timeout=30)
@@ -163,6 +171,12 @@ class ModelSession:
     def close(self):
         with self.lock:
             self._close()
+
+    def interrupt(self):
+        """Interrupt the running execute(). Does not take the lock execute() holds."""
+        transport = self.transport
+        if transport is not None:
+            transport.interrupt()
 
     def _expire(self):
         with self.lock:

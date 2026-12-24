@@ -1,92 +1,96 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CC Media Studio · Chat</title><style>
-:root{font-family:Inter,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:#24243b;background:#f6f5fb;--line:#e7e5ef;--accent:#6650d9;--muted:#77768b}
-*{box-sizing:border-box}body{margin:0}a{color:var(--accent);text-decoration:none}
-header{min-height:70px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 5vw}
-h1{font-size:20px;margin:0}.tag{color:var(--accent);font-size:11px;letter-spacing:.1em}nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px}
-main{max-width:1320px;margin:28px auto;padding:0 24px;display:grid;grid-template-columns:380px 1fr;gap:22px;align-items:start}
-.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}
-h2{font-size:16px;margin:0 0 12px}label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
-input,textarea,select,button{font:inherit}input,textarea,select{width:100%;border:1px solid #dedbe9;border-radius:9px;padding:10px 12px;background:#fff;color:inherit}
-textarea{resize:vertical;line-height:1.6}button{border:0;border-radius:10px;background:#7055e8;color:#fff;padding:11px 16px;cursor:pointer;white-space:nowrap}
-button.secondary{background:#f1eefc;color:var(--accent)}button:disabled{opacity:.5;cursor:wait}
-.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.hint{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.6}
-.track{height:6px;background:#eeebf7;border-radius:9px;overflow:hidden;margin:12px 0 4px}.track div{height:100%;width:0;background:#8065ed;transition:width .3s}
-.status{font-size:13px;color:var(--muted);min-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
-.model{margin-top:14px;padding:12px 14px;border-radius:12px;background:#faf9fd;border:1px solid var(--line);font-size:13px;line-height:1.7;overflow-wrap:anywhere}
-.model b{font-weight:600}.warn{color:#b0573a}.chat{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:520px;padding:0}
-.messages{flex:1;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
-.msg{max-width:88%;padding:11px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:14px}
-.msg.user{align-self:flex-end;background:#7055e8;color:#fff;border-bottom-right-radius:4px}
-.msg.assistant{align-self:flex-start;background:#f4f2fb;border-bottom-left-radius:4px}
-.msg.error{align-self:center;background:#fdf0ed;color:#a2422a;font-size:13px}
-details.think{margin:0 0 8px;font-size:12px;color:var(--muted)}details.think div{white-space:pre-wrap;margin-top:6px;border-left:3px solid #ddd6f6;padding-left:8px}
-.meta{font-size:11px;color:var(--muted);margin-top:6px}.composer{border-top:1px solid var(--line);padding:14px 18px;display:flex;gap:10px;align-items:flex-end}
-.composer textarea{min-height:52px;max-height:200px}.empty{margin:auto;text-align:center;color:var(--muted);max-width:340px;line-height:1.8;font-size:14px}
-code.copy{display:flex;justify-content:space-between;gap:8px;background:#f7f6fc;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px;margin:5px 0;overflow-wrap:anywhere}
-code.copy button{padding:2px 8px;font-size:11px;flex-shrink:0}
-.attachments{display:flex;gap:8px;flex-wrap:wrap;padding:8px 18px 0}.attachments figure{margin:0;position:relative}.attachments img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
-.attachments button{position:absolute;top:-6px;right:-6px;padding:0 6px;border-radius:50%;font-size:11px;line-height:18px}
-.attach{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#f1eefc;cursor:pointer;flex-shrink:0;font-size:18px}
-.msg img{max-width:220px;max-height:220px;border-radius:8px;display:block;margin:6px 0}
-.suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{background:#f1eefc;color:var(--accent);border-radius:999px;padding:5px 11px;font-size:12px}.chip:disabled{opacity:.5}
-.tools{display:grid;gap:8px;margin-top:8px}.tool{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.6}
-.tool b{font-size:13px}.tool .state{color:var(--muted)}.tool .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tool button{padding:4px 10px;font-size:12px}
-.tool .ok{color:#2f8f6b}.log{max-height:180px;overflow:auto;background:#1d1b2b;color:#dcd8ef;font-size:11px;border-radius:8px;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}
-@media(max-width:900px){main{grid-template-columns:1fr;padding:0 14px;margin:16px auto}.chat{height:auto;min-height:70vh}.msg{max-width:96%}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>聊天 · CC Media Studio</title><meta name="cc-session" content="__NONCE__">
+<link rel="stylesheet" href="/assets/ui_shared.css"><script src="/assets/ui_shared.js"></script><style>
+.chat{display:grid;grid-template-columns:268px minmax(0,1fr);height:100dvh}
+.history{border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 10px 10px;gap:10px;min-height:0;background:var(--bg)}
+.history .tools{display:flex;gap:8px;padding:0 4px}.history .tools input{min-width:0}
+.list{overflow:auto;display:grid;gap:2px;align-content:start;flex:1}
+.entry{display:flex;align-items:center;border-radius:10px}.entry:hover,.entry.current{background:var(--tint)}
+.entry>button{border:0;background:none!important;min-height:0}.entry .open{flex:1;min-width:0;display:block;text-align:left;padding:8px 4px 8px 11px}.entry .open b{display:block;overflow:hidden;text-overflow:ellipsis;font-weight:570;color:var(--ink);font-size:13.5px}.entry .open small{display:block;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.entry .more{padding:8px;color:var(--muted)}
+.talk{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+#modelButton{min-width:0;max-width:100%;flex:0 1 auto}#modelButton span{overflow:hidden;text-overflow:ellipsis}#modelButton small{color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.messages{flex:1;overflow:auto;padding:24px 20px;overscroll-behavior:contain}.inner{max-width:820px;margin:0 auto;display:grid;gap:22px;min-width:0}.inner>*{min-width:0}
+.msg.user{justify-self:end;max-width:86%}.msg.user .bubble{background:var(--tint);border-radius:16px 16px 4px 16px;padding:10px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.assistant{font-size:14.5px;line-height:1.75}.msg.error{background:var(--danger-tint);color:var(--danger);border-radius:12px;padding:10px 14px;font-size:13.5px;overflow-wrap:anywhere}
+.msg .foot{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin-top:6px;color:var(--muted);font-size:12px}.msg.user .foot{justify-content:flex-end}.msg .foot button{min-height:30px;padding:3px 8px;border:0;background:none;color:var(--muted);font-size:12px;font-weight:450}.msg .foot button:hover{color:var(--accent)}.msg .foot .icon{width:15px;height:15px}.msg .foot span{padding:0 6px}
+.think{font-size:13px;color:var(--muted);margin-bottom:8px}.think summary{padding:4px 0;font-weight:500;color:var(--muted)}.think>div{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--line);padding-left:12px}
+.typing{display:inline-flex;gap:5px;padding:8px 0}.typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:blink 1.2s infinite}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.pictures{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;justify-content:flex-end}.pictures img{max-width:220px;max-height:200px;border-radius:12px;cursor:zoom-in;display:block}
+.filechip{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:7px 11px;font-size:13px;max-width:290px;min-width:0;text-align:left;min-height:46px}.filechip .icon{color:var(--accent)}.filechip span{min-width:0;flex:1}.filechip b{display:block;font-weight:570;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.filechip small{color:var(--muted);display:block}.filechip.failed{border-color:var(--danger)}.filechip.failed small{color:var(--danger);white-space:normal}
+.filechip .x{min-height:0;border:0;background:none;padding:3px;color:var(--muted)}
+.dock{padding:0 20px 16px}.dock>*{max-width:820px;margin-left:auto;margin-right:auto}
+.composer{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:8px;box-shadow:var(--shadow)}.composer:focus-within{border-color:var(--accent)}
+.composer textarea{border:0!important;box-shadow:none!important;background:none;resize:none;min-height:42px;max-height:38dvh;padding:9px 10px;display:block}
+.composer .line{display:flex;align-items:center;gap:8px}.composer .line .hint{flex:1;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attachments{display:flex;gap:8px;flex-wrap:wrap;padding:4px 4px 8px}.attachments figure{margin:0;position:relative}.attachments img{width:56px;height:56px;object-fit:cover;border-radius:11px;display:block}.attachments figure button{position:absolute;top:-7px;right:-7px;width:22px;min-height:22px;height:22px;padding:0;border-radius:50%;font-size:12px}
+#send{border-radius:50%}.notice{display:flex;align-items:center;gap:10px;background:var(--tint);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}.notice>div{flex:1;min-width:0}.notice .track{background:var(--surface);margin-top:6px}
+.starter{display:grid;gap:9px;margin-top:18px}.starter button{white-space:normal;text-align:left;justify-content:flex-start}
+#jump{position:absolute;left:50%;transform:translateX(-50%);bottom:100%;margin-bottom:8px;border-radius:999px;box-shadow:var(--pop)}.dock{position:relative}
+.modelcard{border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.8;overflow-wrap:anywhere;margin-top:14px}
+#modelPanel{width:min(560px,calc(100vw - 28px))}
+code.copy{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:5px 5px 5px 11px;font-size:12px;margin:6px 0;overflow-wrap:anywhere}code.copy button{min-height:28px;padding:2px 10px;font-size:12px}
+.tools-list{display:grid;gap:8px}.tool{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}.tool .state{color:var(--muted)}.tool .actions{margin-top:7px}.tool button{min-height:32px;padding:4px 11px;font-size:12.5px}.tool .ok{color:var(--ok)}
+.log{max-height:180px;overflow:auto;background:#1b1a28;color:#dcd8ef;font-size:11.5px;border-radius:9px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#listButton{display:none}
+@media(max-width:1080px){.chat{grid-template-columns:230px minmax(0,1fr)}}
+@media(max-width:820px){.chat{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 54px - var(--tabs))}#listButton{display:inline-flex}
+.history{position:fixed;inset:54px 18% var(--tabs) 0;z-index:15;transform:translateX(-102%);transition:transform .2s;box-shadow:var(--pop);visibility:hidden}.history.open{transform:none;visibility:visible}.shade{position:fixed;inset:54px 0 var(--tabs) 0;background:#0d0f1c70;z-index:14}
+.bar{padding:6px 10px}.messages{padding:16px 14px}.dock{padding:0 10px 10px}.msg.user{max-width:92%}}
 </style></head><body>
-<header><h1>CC Media Studio <span class="tag">CHAT PREVIEW</span></h1>
-<nav><a href="/" data-t="navImage">图片</a><a href="/video" data-t="navVideo">视频</a><a href="/gallery" data-t="navGallery">画廊</a>
-<select id="lang" aria-label="Language" style="width:auto"><option value="zh">中文</option><option value="en">English</option></select></nav></header>
-<main>
-<section class="card" aria-labelledby="modelTitle">
- <h2 id="modelTitle" data-t="modelTitle">语言模型</h2>
- <label for="name" data-t="nameLabel">模型名称（Hugging Face）</label>
- <input id="name" autocomplete="off" spellcheck="false" list="modelHints" placeholder="Qwen3-8B"><datalist id="modelHints"><option value="Qwen3-8B"><option value="Qwen3-30B-A3B"><option value="Qwen4-35B-A3B:Q4_K_M"><option value="OpenUncensored/Qwen4-35B-A3B-Uncensored:Q4_K_M"></datalist>
- <div class="suggestions" id="suggestions" role="group" aria-label="Suggested models"><button type="button" class="chip" data-model="Qwen3-8B">Qwen3-8B</button><button type="button" class="chip" data-model="Qwen3-14B">Qwen3-14B</button><button type="button" class="chip" data-model="Qwen3-32B">Qwen3-32B</button><button type="button" class="chip" data-model="Qwen3-30B-A3B">Qwen3-30B-A3B</button><button type="button" class="chip" data-model="gemma-3-27b-it">gemma-3-27b-it</button><button type="button" class="chip" data-model="meta-llama/Llama-3.3-70B-Instruct">Llama-3.3-70B-Instruct</button><button type="button" class="chip" data-model="mistralai/Mistral-Small-3.2-24B-Instruct-2506">Mistral-Small-3.2-24B-Instruct-2506</button><button type="button" class="chip" data-model="deepseek-ai/DeepSeek-R1-Distill-Qwen-32B">DeepSeek-R1-Distill-Qwen-32B</button></div>
- <p class="hint" data-t="nameHint">自动在 Hugging Face 查找 GGUF 量化版本，选出能放进本会话（双 T4 + 内存）且质量最高的一个。</p>
- <label for="target" data-t="targetLabel">运行位置</label>
- <select id="target"><option value="gpu" data-t="targetGpu">GPU 会话（双 T4）</option><option value="cpu" data-t="targetCpu">CPU 会话（不占 GPU 额度，较慢）</option></select>
- <label for="context" data-t="contextLabel">上下文长度</label>
- <select id="context"><option>4096</option><option selected>8192</option><option>16384</option><option>32768</option><option>65536</option><option>131072</option><option>262144</option><option>524288</option><option>1048576</option></select>
- <button id="load" style="width:100%;margin-top:16px" data-t="load">查找并加载</button>
- <div class="track" id="track" hidden><div id="bar"></div></div>
- <div class="status" id="prepareStatus" role="status"></div>
- <div class="model" id="modelInfo" hidden></div>
- <div id="altBox" hidden><label for="alternatives" data-t="altLabel">其他版本</label>
-  <div class="row"><select id="alternatives"></select><button class="secondary" id="useAlt" style="flex:0 0 auto" data-t="useAlt">改用</button></div></div>
- <details style="margin-top:18px"><summary data-t="settings">对话设置</summary>
-  <label for="system" data-t="systemLabel">系统提示（可选）</label><textarea id="system" rows="3"></textarea>
-  <div class="row"><div><label for="temperature" data-t="tempLabel">温度</label><input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7"></div>
-  <div><label for="maxTokens" data-t="maxLabel">最多生成</label><input id="maxTokens" type="number" min="16" max="32768" step="16" value="2048"></div></div>
- </details>
- <details style="margin-top:12px"><summary data-t="apiTitle">在其他工具中调用（OpenAI 兼容）</summary>
-  <p class="hint" data-t="apiHint">Base URL、API Key 与模型名填入支持 OpenAI 接口的工具即可；请求里换一个模型名会自动改为加载该模型。</p>
-  <code class="copy"><span id="apiBase"></span><button class="secondary" data-copy="apiBase">复制</button></code>
-  <code class="copy"><span id="apiKey"></span><button class="secondary" data-copy="apiKey">复制</button></code>
-  <code class="copy"><span id="apiModel"></span><button class="secondary" data-copy="apiModel">复制</button></code>
- </details>
- <details id="toolsBox" style="margin-top:12px"><summary data-t="toolsTitle">本机 AI 工具</summary>
-  <p class="hint" data-t="toolsHint">自动查找这台电脑上能用 OpenAI 接口的工具，一键接入当前模型。只会新增设置，修改前备份原文件。</p>
-  <p class="hint warn" id="toolsWarn" hidden data-t="toolsWarn">账号未勾选“记住”：本机 Key 每次启动都会变，接入的工具在重启后需要重新接入。</p>
-  <div id="tools" class="tools"></div>
-  <pre id="toolLog" class="log" hidden></pre>
- </details>
-</section>
-<section class="card chat" aria-label="Chat">
- <div class="messages" id="messages" aria-live="polite"><div class="empty" id="empty" data-t="empty">先在左侧加载一个模型，然后开始对话。模型运行在你的 Kaggle 会话上，对话不会发送到其他服务。</div></div>
- <div id="attachments" class="attachments" hidden></div>
- <div class="composer"><label class="attach secondary" title="图片" data-tt="attachTitle"><input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>🖼</label><textarea id="input" rows="2" data-tp="inputPlaceholder" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
-  <div style="display:flex;flex-direction:column;gap:6px"><button id="send" data-t="send">发送</button><button class="secondary" id="clear" data-t="clear">清空</button></div></div>
-</section>
-</main>
+<select id="lang" data-language hidden><option value="zh">中文</option><option value="en">English</option></select>
+<main class="chat">
+<aside class="history" id="history"><div class="tools"><button id="newChat" class="primary" style="flex:1"><span data-t="newChat">新对话</span></button></div>
+ <div class="tools"><input id="search" type="search" data-tp="searchChats" placeholder="搜索对话"></div><div class="list" id="chatList"></div></aside>
+<div class="shade" id="shade" data-back hidden></div>
+<section class="talk">
+ <div class="bar"><button id="listButton" class="quiet icon-button" data-icon="menu" data-ta="allChats" aria-label="全部对话"></button>
+  <button id="modelButton"><i class="dot" id="modelDot"></i><span id="modelLabel">选择模型</span><small id="modelMeta"></small></button><span style="flex:1"></span>
+  <button id="exportChat" class="quiet icon-button" data-icon="download" data-ta="exportChat" aria-label="导出对话"></button></div>
+ <div class="messages" id="messages"><div class="inner" id="thread" aria-live="off"></div>
+  <div class="empty" id="empty" style="max-width:460px;padding-top:9vh"><span data-icon="chat"></span><h2 data-t="emptyTitle">想聊点什么？</h2><p data-t="empty">模型运行在你自己的 Kaggle 会话上。可以直接提问，也可以添加文件让它阅读。</p><div class="starter" id="starters"></div></div></div>
+ <div class="dock"><button id="jump" hidden data-t="jump">回到最新</button>
+  <div class="notice" id="notice" hidden><div><span id="noticeText"></span><div class="track" id="track" hidden><div id="bar"></div></div></div><button type="button" id="noticeClose" class="quiet icon-button" data-icon="close" data-ta="cancel" aria-label="取消"></button></div>
+  <div class="composer"><div id="attachments" class="attachments" hidden></div><textarea id="input" rows="1" data-tp="inputPlaceholder" placeholder="输入消息"></textarea>
+   <div class="line"><input id="fileInput" type="file" multiple hidden><button id="attach" class="quiet icon-button" data-icon="plus" data-ta="attachTitle" aria-label="添加文件或图片"></button><span class="hint" id="tokenHint"></span><button id="send" class="primary icon-button" data-ta="send" aria-label="发送"></button></div></div></div>
+</section></main>
+<dialog id="modelPanel" aria-labelledby="modelTitle"><div class="dialog-head"><h2 id="modelTitle" data-t="modelTitle">语言模型</h2><button type="button" id="modelClose" class="quiet icon-button" data-icon="close" data-ta="close" aria-label="关闭"></button></div>
+ <label class="label" style="margin-top:0" for="name" data-t="nameLabel">模型名称（Hugging Face）</label>
+ <input id="name" autocomplete="off" spellcheck="false" list="modelHints" placeholder="Qwen3-8B"><datalist id="modelHints"><option value="Qwen3-8B"><option value="Qwen3-30B-A3B"><option value="Qwen4-35B-A3B:Q4_K_M"><option value="OpenUncensored/Qwen4-35B-A3B-Uncensored:Q4_K_M"></datalist><div class="chips" id="suggestions" style="margin-top:10px" role="group" aria-label="Suggested models"><button type="button" class="chip" data-model="Qwen3-8B">Qwen3-8B</button><button type="button" class="chip" data-model="Qwen3-14B">Qwen3-14B</button><button type="button" class="chip" data-model="Qwen3-32B">Qwen3-32B</button><button type="button" class="chip" data-model="Qwen3-30B-A3B">Qwen3-30B-A3B</button><button type="button" class="chip" data-model="gemma-3-27b-it">gemma-3-27b-it</button><button type="button" class="chip" data-model="meta-llama/Llama-3.3-70B-Instruct">Llama-3.3-70B-Instruct</button><button type="button" class="chip" data-model="mistralai/Mistral-Small-3.2-24B-Instruct-2506">Mistral-Small-3.2-24B-Instruct-2506</button><button type="button" class="chip" data-model="deepseek-ai/DeepSeek-R1-Distill-Qwen-32B">DeepSeek-R1-Distill-Qwen-32B</button></div>
+ <p class="hint" data-t="nameHint">自动查找能放进会话的最高质量版本。首次使用需要下载，之后同一会话内直接复用。</p>
+ <div class="two"><div><label class="label" for="target" data-t="targetLabel">运行位置</label><select id="target"><option value="gpu" data-t="targetGpu">GPU（双 T4）</option><option value="cpu" data-t="targetCpu">CPU（不占额度，较慢）</option></select></div>
+ <div><label class="label" for="context" data-t="contextLabel">上下文长度</label><select id="context"><option value="4096">4K</option><option value="8192" selected>8K</option><option value="16384">16K</option><option value="32768">32K</option><option value="65536">64K</option><option value="131072">128K</option><option value="262144">256K</option><option value="524288">512K</option><option value="1048576">1M</option></select></div></div>
+ <button id="load" class="primary" style="width:100%;margin-top:18px" data-t="load">加载模型</button>
+ <p class="status" id="prepareStatus" role="status"></p>
+ <div class="modelcard" id="modelInfo" hidden></div>
+ <div id="altBox" hidden><label class="label" for="alternatives" data-t="altLabel">换一个量化版本</label><div class="inline"><select id="alternatives" style="flex:1;min-width:0"></select><button id="useAlt" data-t="useAlt">改用</button></div></div>
+ <details style="margin-top:12px"><summary data-t="settings">对话设置</summary>
+  <label class="label" style="margin-top:4px" for="system" data-t="systemLabel">系统提示（可选，随这个对话保存）</label><textarea id="system" rows="3"></textarea>
+  <div class="two"><div><label class="label" for="temperature" data-t="tempLabel">温度</label><input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7"></div><div><label class="label" for="maxTokens" data-t="maxLabel">最多生成（token）</label><input id="maxTokens" type="number" min="16" max="32768" step="16" value="2048"></div></div></details>
+ <details><summary data-t="apiTitle">在其他工具中调用（OpenAI 兼容）</summary><p class="hint" style="margin-top:0" data-t="apiHint"></p>
+  <code class="copy"><span id="apiBase"></span><button data-copy="apiBase">复制</button></code><code class="copy"><span id="apiKey"></span><button data-copy="apiKey">复制</button></code><code class="copy"><span id="apiModel"></span><button data-copy="apiModel">复制</button></code></details>
+ <details id="toolsBox"><summary data-t="toolsTitle">本机 AI 工具</summary><p class="hint" style="margin-top:0" data-t="toolsHint"></p><p class="hint warn" id="toolsWarn" hidden data-t="toolsWarn"></p><div id="tools" class="tools-list"></div><pre id="toolLog" class="log" hidden></pre></details>
+</dialog>
 <script>
 // ---- Pure helpers (tested in tests/test_chat_ui.cjs) ----
-const TEXT={zh:{navImage:'图片',navVideo:'视频',navGallery:'画廊',modelTitle:'语言模型',nameLabel:'模型名称（Hugging Face）',nameHint:'自动在 Hugging Face 查找 GGUF 量化版本，选出能放进本会话（双 T4 + 内存）且质量最高的一个。',contextLabel:'上下文长度',targetLabel:'运行位置',targetGpu:'GPU 会话（双 T4）',targetCpu:'CPU 会话（不占 GPU 额度，较慢）',attachTitle:'附加图片（需支持图片的模型）',imageTooBig:'图片需为 PNG、JPEG 或 WebP，每张不超过 8 MB，最多 8 张。',onCpu:'CPU 会话',onGpu:'GPU 会话',load:'查找并加载',altLabel:'其他版本',useAlt:'改用',settings:'对话设置',systemLabel:'系统提示（可选）',tempLabel:'温度',maxLabel:'最多生成',apiTitle:'在其他工具中调用（OpenAI 兼容）',apiHint:'Base URL、API Key 与模型名填入支持 OpenAI 接口的工具即可；请求里换一个模型名会自动改为加载该模型。',empty:'先在左侧加载一个模型，然后开始对话。模型运行在你的 Kaggle 会话上，对话不会发送到其他服务。',toolsTitle:'本机 AI 工具',toolsHint:'自动查找这台电脑上能用 OpenAI 接口的工具，一键接入当前模型。只会新增设置，修改前备份原文件。',toolsWarn:'账号未勾选“记住”：本机 Key 每次启动都会变，接入的工具在重启后需要重新接入。',
- tool:{installed:'已安装',missing:'未安装',connected:'已接入',connect:'一键接入',reconnect:'重新接入',install:'安装',launch:'启动',site:'官网',manual:'在该软件的模型设置中添加 OpenAI 兼容服务，填入上方 Base URL、API Key 和模型名。',done:'已接入：',backup:'原文件已备份：',run:'使用：',installing:'正在安装…',launched:'已启动：'},inputPlaceholder:'输入消息，Enter 发送，Shift+Enter 换行',send:'发送',clear:'清空',copy:'复制',copied:'已复制',
- placement:{gpu:'全部在 GPU',hybrid:'GPU + 内存',cpu:'仅 CPU'},thinking:'思考过程',noModel:'请先加载模型。',needName:'请输入模型名称。',loaded:'已加载',estimate:'预计',measured:'本次',slow:'预计速度很慢；纯 CPU 时建议改用混合专家模型（如 Qwen3-30B-A3B）。',waiting:'正在连接 Kaggle 会话…',notConfigured:'请先在图片页“账号与连接”中保存 Kaggle 账号（自动账号模式）。',apiKeyMissing:'（保存账号后显示）',failed:'失败：'},
- en:{navImage:'Images',navVideo:'Video',navGallery:'Gallery',modelTitle:'Language model',nameLabel:'Model name (Hugging Face)',nameHint:'Searches Hugging Face for GGUF builds and picks the highest-quality one that fits this session (dual T4 + RAM).',contextLabel:'Context length',targetLabel:'Run on',targetGpu:'GPU session (dual T4)',targetCpu:'CPU session (no GPU quota, slower)',attachTitle:'Attach images (vision models only)',imageTooBig:'Images must be PNG, JPEG or WebP, at most 8 MB each and 8 per message.',onCpu:'CPU session',onGpu:'GPU session',load:'Find and load',altLabel:'Other builds',useAlt:'Use',settings:'Chat settings',systemLabel:'System prompt (optional)',tempLabel:'Temperature',maxLabel:'Max tokens',apiTitle:'Use from other tools (OpenAI-compatible)',apiHint:'Enter the base URL, API key and model name in any tool that speaks the OpenAI API. A request naming another model loads that model.',empty:'Load a model on the left, then start chatting. The model runs on your Kaggle session; chats are not sent to other services.',toolsTitle:'AI tools on this computer',toolsHint:'Finds tools on this computer that speak the OpenAI API and connects them to the current model. Settings are only added, and changed files are backed up first.',toolsWarn:'The account is not saved with Remember: the local key changes at every start, so connected tools must be connected again after a restart.',
- tool:{installed:'Installed',missing:'Not installed',connected:'Connected',connect:'Connect',reconnect:'Connect again',install:'Install',launch:'Start',site:'Website',manual:'In its model settings, add an OpenAI-compatible service with the base URL, API key and model name above.',done:'Connected: ',backup:'Backup: ',run:'Use: ',installing:'Installing…',launched:'Started: '},inputPlaceholder:'Message. Enter sends, Shift+Enter adds a line',send:'Send',clear:'Clear',copy:'Copy',copied:'Copied',
- placement:{gpu:'all on GPU',hybrid:'GPU + RAM',cpu:'CPU only'},thinking:'Thinking',noModel:'Load a model first.',needName:'Enter a model name.',loaded:'Loaded',estimate:'Estimated',measured:'This reply',slow:'Expected to be slow; on CPU only, a mixture-of-experts model (such as Qwen3-30B-A3B) is faster.',waiting:'Connecting to the Kaggle session…',notConfigured:'Save your Kaggle account under Account & connection on the image page first (automatic account mode).',apiKeyMissing:'(shown after saving an account)',failed:'Failed: '}};
+const TEXT={zh:{newChat:'新对话',searchChats:'搜索对话',allChats:'全部对话',exportChat:'导出对话',noChats:'还没有对话',noMatch:'没有匹配的对话',untitled:'未命名对话',rename:'重命名',pin:'置顶',unpin:'取消置顶',remove:'删除',removeAsk:'删除这个对话？此操作无法撤销。',removed:'已删除',manage:'管理对话',
+ chooseModel:'选择模型',notLoaded:'发送时自动加载',emptyTitle:'想聊点什么？',empty:'模型运行在你自己的 Kaggle 会话上。可以直接提问，也可以添加文件让它阅读。',starters:['帮我把一份文件总结成要点','解释一段代码，并指出可以改进的地方','为一张图片写一段详细的画面描述'],jump:'回到最新',cancel:'取消',close:'关闭',
+ modelTitle:'语言模型',nameLabel:'模型名称（Hugging Face）',nameHint:'自动查找能放进会话的最高质量版本。首次使用需要下载，之后同一会话内直接复用。',contextLabel:'上下文长度',targetLabel:'运行位置',targetGpu:'GPU（双 T4）',targetCpu:'CPU（不占额度，较慢）',onCpu:'CPU 会话',onGpu:'GPU 会话',load:'加载模型',altLabel:'换一个量化版本',useAlt:'改用',
+ settings:'对话设置',systemLabel:'系统提示（可选，随这个对话保存）',tempLabel:'温度',maxLabel:'最多生成（token）',apiTitle:'在其他工具中调用（OpenAI 兼容）',apiHint:'把 Base URL、API Key 与模型名填入支持 OpenAI 接口的工具即可；请求里换一个模型名会自动改为加载该模型。',toolsTitle:'本机 AI 工具',toolsHint:'自动查找这台电脑上能用 OpenAI 接口的工具，一键接入当前模型。只会新增设置，修改前备份原文件。',toolsWarn:'账号未勾选“记住”：本机 Key 每次启动都会变，接入的工具在重启后需要重新接入。',
+ tool:{installed:'已安装',missing:'未安装',connected:'已接入',connect:'一键接入',reconnect:'重新接入',install:'安装',launch:'启动',site:'官网',manual:'在该软件的模型设置中添加 OpenAI 兼容服务，填入上方 Base URL、API Key 和模型名。',done:'已接入：',backup:'原文件已备份：',run:'使用：',installing:'正在安装…',launched:'已启动：'},
+ attachTitle:'添加文件或图片',inputPlaceholder:'输入消息，或拖入文件',send:'发送',stop:'停止',copy:'复制',copied:'已复制',retry:'重新生成',edit:'编辑',editing:'正在编辑：发送后会替换这条消息和它之后的内容',toImage:'用来生图',thinking:'思考过程',
+ imageTooBig:'图片每张不超过 8 MB。',tooMany:'每条消息最多 8 张图片。',reading:'正在读取…',chars:n=>n>=10000?(n/10000).toFixed(1)+' 万字':n+' 字',pages:n=>n+' 页',truncated:'内容过长，只保留了前面部分',fileTooBig:'文件不能超过 40 MB。',waitFiles:'文件还在读取，请稍等。',fileOnly:'请阅读附件，概括主要内容。',
+ tokens:(n,m)=>`约 ${n} token`+(m?` / ${m}`:''),tooLong:'内容超过 1M token，放不进任何上下文。请减少文件。',growTitle:'需要更大的上下文',grow:(need,now,next)=>`这次对话约 ${need} token，当前模型只加载了 ${now}。\n要改为 ${next} 并重新加载吗？同一会话内不用重新下载，通常需要一两分钟；上下文越大，速度越慢。`,growOk:'加大并发送',growLimit:max=>`这个模型最多只能加载 ${max} 上下文，放不下这次的内容。请减少文件，或换一个支持更长上下文的模型。`,
+ placement:{gpu:'全部在 GPU',hybrid:'GPU + 内存',cpu:'仅 CPU'},loaded:'已加载',estimate:'预计速度',slow:'预计速度很慢；纯 CPU 时建议改用混合专家模型（如 Qwen3-30B-A3B）。',loading:name=>`正在加载 ${name}`,waiting:'正在连接 Kaggle 会话…',needName:'请输入模型名称。',notConfigured:'先连接你的 Kaggle 账号，才能运行模型。',connect:'去连接',apiKeyMissing:'（保存账号后显示）',failed:'失败：',saveFailed:'对话没有保存：',stopped:'已停止',lost:'连接中断。',exported:'已导出'},
+ en:{newChat:'New chat',searchChats:'Search chats',allChats:'All chats',exportChat:'Export chat',noChats:'No chats yet',noMatch:'No matching chats',untitled:'Untitled chat',rename:'Rename',pin:'Pin',unpin:'Unpin',remove:'Delete',removeAsk:'Delete this chat? This cannot be undone.',removed:'Deleted',manage:'Manage chat',
+ chooseModel:'Choose a model',notLoaded:'Loads when you send',emptyTitle:'What would you like to ask?',empty:'The model runs on your own Kaggle session. Ask right away, or add files for it to read.',starters:['Summarise a file into key points','Explain some code and suggest improvements','Write a detailed scene description for an image'],jump:'Jump to latest',cancel:'Cancel',close:'Close',
+ modelTitle:'Language model',nameLabel:'Model name (Hugging Face)',nameHint:'Finds the best build that fits the session. The first use downloads it; later chats in the session reuse it.',contextLabel:'Context length',targetLabel:'Run on',targetGpu:'GPU (dual T4)',targetCpu:'CPU (no quota, slower)',onCpu:'CPU session',onGpu:'GPU session',load:'Load model',altLabel:'Use another quantization',useAlt:'Use',
+ settings:'Chat settings',systemLabel:'System prompt (optional, saved with this chat)',tempLabel:'Temperature',maxLabel:'Max tokens',apiTitle:'Use from other tools (OpenAI-compatible)',apiHint:'Enter the base URL, API key and model name in any tool that speaks the OpenAI API. A request naming another model loads that model.',toolsTitle:'AI tools on this computer',toolsHint:'Finds tools here that speak the OpenAI API and connects them to the current model. It only adds settings and backs up files it changes.',toolsWarn:'The account is not remembered: the local key changes at every start, so connected tools must be connected again after a restart.',
+ tool:{installed:'Installed',missing:'Not installed',connected:'Connected',connect:'Connect',reconnect:'Connect again',install:'Install',launch:'Start',site:'Website',manual:'In its model settings, add an OpenAI-compatible service with the base URL, API key and model name above.',done:'Connected: ',backup:'Backup: ',run:'Use: ',installing:'Installing…',launched:'Started: '},
+ attachTitle:'Add files or images',inputPlaceholder:'Message, or drop files here',send:'Send',stop:'Stop',copy:'Copy',copied:'Copied',retry:'Regenerate',edit:'Edit',editing:'Editing: sending replaces this message and everything after it',toImage:'Use for an image',thinking:'Thinking',
+ imageTooBig:'Images can be at most 8 MB each.',tooMany:'At most 8 images per message.',reading:'Reading…',chars:n=>n>=1000?(n/1000).toFixed(1)+'K characters':n+' characters',pages:n=>n+(n===1?' page':' pages'),truncated:'too long, only the beginning is kept',fileTooBig:'Files can be at most 40 MB.',waitFiles:'Files are still being read. Please wait.',fileOnly:'Read the attached files and summarise the main points.',
+ tokens:(n,m)=>`about ${n} tokens`+(m?` / ${m}`:''),tooLong:'This is more than 1M tokens and fits no context. Remove some files.',growTitle:'A larger context is needed',grow:(need,now,next)=>`This chat is about ${need} tokens, but the model is loaded with ${now}.\nReload it with ${next}? Nothing is downloaded again in the same session; it usually takes a minute or two. Larger contexts run slower.`,growOk:'Enlarge and send',growLimit:max=>`This model loads at most ${max} of context, which is too small for this chat. Remove files or choose a model with a longer context.`,
+ placement:{gpu:'all on GPU',hybrid:'GPU + RAM',cpu:'CPU only'},loaded:'Loaded',estimate:'Expected speed',slow:'Expected to be slow; on CPU only, a mixture-of-experts model (such as Qwen3-30B-A3B) is faster.',loading:name=>`Loading ${name}`,waiting:'Connecting to the Kaggle session…',needName:'Enter a model name.',notConfigured:'Connect your Kaggle account to run a model.',connect:'Connect',apiKeyMissing:'(shown after saving an account)',failed:'Failed: ',saveFailed:'Chat not saved: ',stopped:'Stopped',lost:'The connection was lost.',exported:'Exported'}};
 function splitThinking(text){
  // Qwen3 and DeepSeek-R1 style <think>…</think>; an unclosed block is still being written.
  const start=text.indexOf('<think>');
@@ -102,119 +106,319 @@ function lineReader(onLine){
  return {feed(text){rest+=text;const lines=rest.split('\n');rest=lines.pop();for(const line of lines)if(line.trim())onLine(JSON.parse(line))},
   flush(){if(rest.trim())onLine(JSON.parse(rest));rest=''}};
 }
+// A file travels inside the message text, marked so the model can tell files apart.
+function messageText(m,fallback){
+ const files=(m.files||[]).filter(f=>f.text).map(f=>`<file name="${f.name}">\n${f.text}\n</file>`);
+ return [...files,m.content||(files.length?fallback||'':'')].filter(Boolean).join('\n\n');
+}
+const MAX_IMAGES=8;
 function chatRequest(history,settings){
- const messages=[];
+ const messages=[];let images=0;const keep=new Map();
+ // A request carries at most eight images: the newest ones.
+ for(let i=history.length-1;i>=0;i--){const list=(history[i].images||[]).slice(0,Math.max(0,MAX_IMAGES-images));images+=list.length;keep.set(i,list)}
  if(settings.system&&settings.system.trim())messages.push({role:'system',content:settings.system.trim()});
- for(const m of history){
+ history.forEach((m,i)=>{
   if(m.role==='assistant')messages.push({role:'assistant',content:splitThinking(m.content).answer});
-  else if(m.role==='user')messages.push({role:'user',content:m.images&&m.images.length?[{type:'text',text:m.content},...m.images.map(url=>({type:'image_url',image_url:{url}}))]:m.content});
- }
+  else if(m.role==='user'){const text=messageText(m,settings.fileOnly),list=keep.get(i);messages.push({role:'user',content:list.length?[{type:'text',text},...list.map(url=>({type:'image_url',image_url:{url}}))]:text})}
+ });
  const body={messages};
  const t=Number(settings.temperature);if(Number.isFinite(t)&&t>=0&&t<=2)body.temperature=t;
  const n=Math.round(Number(settings.maxTokens));if(Number.isFinite(n)&&n>=1&&n<=32768)body.max_tokens=n;
  return body;
 }
-// ---- Page ----
-const nonce='__NONCE__',$=id=>document.getElementById(id);
-let lang='zh',model=null,busy=false,history=[];
-const tx=()=>TEXT[lang];
-function readSaved(k){try{return localStorage.getItem(k)}catch{return null}}
-function save(k,v){try{localStorage.setItem(k,v)}catch{}}
-function applyLanguage(){
- document.documentElement.lang=lang==='en'?'en':'zh-CN';
- for(const node of document.querySelectorAll('[data-t]'))node.textContent=tx()[node.dataset.t];
- for(const node of document.querySelectorAll('[data-tp]'))node.placeholder=tx()[node.dataset.tp];
- for(const node of document.querySelectorAll('[data-tt]'))node.title=tx()[node.dataset.tt];
- for(const node of document.querySelectorAll('[data-copy]'))node.textContent=tx().copy;
- renderModel();render();
+// Rough and slightly high: CJK is near one token per character, other text about four characters per token.
+function estimateTokens(text){
+ const wide=(text.match(/[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/g)||[]).length;
+ return Math.ceil(wide*0.8+(text.length-wide)/3.6);
 }
-async function postLines(path,body,onEvent){
- const response=await fetch(path,{method:'POST',headers:{'X-Local-Session':nonce,'Content-Type':'application/json'},body:JSON.stringify(body)});
+function requestTokens(messages){
+ return messages.reduce((sum,m)=>sum+8+(typeof m.content==='string'?estimateTokens(m.content):m.content.reduce((n,p)=>n+(p.type==='text'?estimateTokens(p.text):1200),0)),0);
+}
+const CONTEXTS=[4096,8192,16384,32768,65536,131072,262144,524288,1048576];
+function contextFor(tokens,reply){return CONTEXTS.find(size=>size>=tokens+Math.min(reply||0,Math.max(1024,size/4)))||null}
+const short=n=>n>=1048576?(n/1048576).toFixed(n%1048576?1:0)+'M':n>=1000?(n%1024===0?n/1024:Math.round(n/1000))+'K':String(n);
+function exportMarkdown(title,history,names){
+ return '# '+title+'\n\n'+history.filter(m=>m.role!=='error').map(m=>'## '+names[m.role]+'\n\n'+[...(m.files||[]).map(f=>'> 📎 '+f.name),m.role==='assistant'?splitThinking(m.content).answer:m.content].filter(Boolean).join('\n\n')).join('\n\n')+'\n';
+}
+// ---- Page ----
+const nonce='__NONCE__',$=id=>document.getElementById(id),TEXT_KEY='cc.media.chat.draft',CURRENT='cc.media.chat.current';
+let lang='zh',model=null,busy=false,loading=false,stopping=false,history=[],chat=null,chats=[],pending=[],editing=null,configured=true,controller=null,follow=true,watching=0;
+const tx=()=>TEXT[lang];
+const readSaved=key=>CC.read(key),save=(key,value)=>CC.write(key,value);
+async function api(path,body,options={}){
+ const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'X-Local-Session':nonce,...(options.headers||{'Content-Type':'application/json'})},body:body===undefined?undefined:options.raw?body:JSON.stringify(body)});
+ let data=null;try{data=await response.json()}catch{}
+ if(!response.ok)throw Object.assign(new Error(data?.error?.message||'HTTP '+response.status),{status:response.status});
+ return data;
+}
+async function postLines(path,body,onEvent,signal){
+ const response=await fetch(path,{method:'POST',signal,headers:{'X-Local-Session':nonce,'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!response.ok){let m='HTTP '+response.status;try{m=(await response.json()).error.message}catch{}throw new Error(m)}
  const reader=response.body.getReader(),decoder=new TextDecoder();let final=null;
  const lines=lineReader(event=>{if(event.type==='done'||event.type==='error')final=event;else onEvent(event)});
  for(;;){const {done,value}=await reader.read();if(done)break;lines.feed(decoder.decode(value,{stream:true}))}
  lines.flush();
- if(!final)throw new Error('connection closed');
+ if(!final)throw new Error(tx().lost);
  if(final.type==='error')throw new Error(final.message);
  return final;
 }
-function setBusy(value){busy=value;for(const id of ['load','useAlt','send','name','context','target'])$(id).disabled=value}
-function progress(event){
- const e=event.event||{};
- $('prepareStatus').textContent=e.message||e.phase||'';
- if(typeof e.percent==='number'){$('track').hidden=false;$('bar').style.width=e.percent+'%';
-  if(e.total_gb)$('prepareStatus').textContent=(e.message||'')+`\n${e.downloaded_gb} / ${e.total_gb} GB`}
+function applyLanguage(){
+ document.documentElement.lang=lang==='en'?'en':'zh-CN';
+ for(const node of document.querySelectorAll('[data-t]'))node.textContent=tx()[node.dataset.t];
+ for(const node of document.querySelectorAll('[data-tp]'))node.placeholder=tx()[node.dataset.tp];
+ for(const node of document.querySelectorAll('[data-ta]')){node.setAttribute('aria-label',tx()[node.dataset.ta]);node.title=tx()[node.dataset.ta]}
+ for(const node of document.querySelectorAll('[data-copy]'))node.textContent=tx().copy;
+ $('starters').replaceChildren(...tx().starters.map((text,i)=>CC.node('button',{type:'button',onclick:()=>{$('input').value=text+(lang==='zh'?'：':': ');grow();$('input').focus();if(i===0)$('fileInput').click()}},CC.icon(['file','edit','image'][i]),text)));
+ renderModel();renderList();render();controls();
 }
-async function load(choice){
+function controls(){
+ for(const id of ['load','useAlt','name','context','target'])$(id).disabled=busy||loading;
+ const button=$('send'),stop=busy;button.replaceChildren(CC.icon(stop?'stop':'send'));button.title=stop?tx().stop:tx().send;button.setAttribute('aria-label',button.title);
+ button.disabled=stop?stopping:loading||(!$('input').value.trim()&&!pending.length);
+}
+// ---- Notice above the composer: loading progress, editing, missing account ----
+let noticeAction=null;
+function notice(text,{percent,close}={}){
+ $('notice').hidden=!text;$('noticeText').textContent=text||'';$('track').hidden=percent===undefined;
+ $('bar').className=percent===null?'indeterminate':'';$('bar').style.width=typeof percent==='number'?percent+'%':'';
+ noticeAction=close||null;$('noticeClose').hidden=!close;
+}
+function showEditing(){editing===null?notice(''):notice(tx().editing,{close:()=>{editing=null;$('input').value='';pending=[];renderAttachments();notice('')}})}
+function showProgress(name,e){
+ const size=e&&e.total_gb?` · ${e.downloaded_gb} / ${e.total_gb} GB`:'',detail=(e&&(e.message||e.phase))||tx().waiting;
+ notice(tx().loading(name)+' · '+detail+size,{percent:e&&typeof e.percent==='number'?e.percent:null});$('prepareStatus').textContent=detail+size;
+}
+// ---- Model ----
+async function load(choice,context){
  const name=$('name').value.trim();
- if(!name){$('prepareStatus').textContent=tx().needName;return}
- setBusy(true);$('prepareStatus').textContent=tx().waiting;$('track').hidden=true;$('bar').style.width='0';
+ if(!name){$('prepareStatus').textContent=tx().needName;$('modelPanel').open||$('modelPanel').showModal();return false}
+ if(context)$('context').value=String(context);
+ loading=true;controls();showProgress(name,null);
  try{
-  const final=await postLines('/llm/prepare',{name,context:Number($('context').value),choice:choice||null,target:$('target').value},progress);
-  model=final.model;save('cc.media.chat.model',name);$('prepareStatus').textContent='';$('track').hidden=true;renderModel();
- }catch(error){$('prepareStatus').textContent=tx().failed+error.message}
- finally{setBusy(false)}
+  const final=await postLines('/llm/prepare',{name,context:Number($('context').value),choice:choice||null,target:$('target').value},event=>showProgress(name,event.event));
+  model=final.model;save('cc.media.chat.model',name);$('prepareStatus').textContent='';showEditing();return true;
+ }catch(error){notice('');$('prepareStatus').textContent=tx().failed+error.message;CC.toast(tx().failed+error.message,{kind:'error',seconds:12});return false}
+ finally{loading=false;renderModel();controls()}
+}
+// The model may still be loading from before this page was opened.
+async function followLoading(){
+ loading=true;controls();
+ for(;;){
+  let status;try{status=await api('/llm/status')}catch{await new Promise(r=>setTimeout(r,2000));continue}
+  if(!status.preparing){model=status.model;break}
+  showProgress(status.preparing.name,status.preparing.event);await new Promise(r=>setTimeout(r,1500));
+ }
+ loading=false;notice('');renderModel();controls();
 }
 function renderModel(){
+ $('modelDot').className='dot'+(model?' online':'');$('modelLabel').textContent=model?model.name:(readSaved('cc.media.chat.model')||$('name').value||tx().chooseModel);
+ $('modelMeta').textContent=model?`${model.quant} · ${short(model.context)}`:tx().notLoaded;
  const box=$('modelInfo');
  if(!model){box.hidden=true;$('altBox').hidden=true;$('apiModel').textContent='—';return}
- const p=tx().placement[model.placement]||model.placement,loaded=model.loaded||{};
- const share=typeof loaded.gpu_share==='number'?` · GPU ${Math.round(loaded.gpu_share*100)}%`:'';
- box.hidden=false;
- box.innerHTML='';
- const rows=[[tx().loaded,model.name+' · '+(model.target==='cpu'?tx().onCpu:tx().onGpu)],['Hugging Face',model.repo],['GGUF',`${model.quant} · ${gb(model.bytes)} · ${p}${share}`],[tx().estimate,`≈ ${model.estimated_tok_per_s} tok/s · ctx ${model.context}`]];
- for(const [k,v] of rows){const line=document.createElement('div');const b=document.createElement('b');b.textContent=k+'：';line.append(b,document.createTextNode(v));box.append(line)}
- if(model.estimated_tok_per_s<2){const w=document.createElement('div');w.className='warn';w.textContent=tx().slow;box.append(w)}
+ const p=tx().placement[model.placement]||model.placement,share=typeof model.loaded?.gpu_share==='number'?` · GPU ${Math.round(model.loaded.gpu_share*100)}%`:'';
+ box.hidden=false;box.replaceChildren(...[[tx().loaded,model.name+' · '+(model.target==='cpu'?tx().onCpu:tx().onGpu)],['Hugging Face',model.repo],['GGUF',`${model.quant} · ${gb(model.bytes)} · ${p}${share}`],[tx().estimate,`≈ ${model.estimated_tok_per_s} tok/s · ${short(model.context)}`]].map(([k,v])=>CC.node('div',null,CC.node('b',null,k+'　'),v)));
+ if(model.estimated_tok_per_s<2)box.append(CC.node('div',{class:'warn'},tx().slow));
  const alts=(model.alternatives||[]).filter(a=>!(a.repo===model.repo&&a.first===model.file));
- $('altBox').hidden=!alts.length;$('alternatives').innerHTML='';
- for(const a of alts){const o=document.createElement('option');o.value=JSON.stringify({repo:a.repo,first:a.first});
-  o.textContent=`${a.quant} · ${gb(a.bytes)} · ${tx().placement[a.placement]||a.placement} · ≈${a.tok_per_s} tok/s · ${a.repo}`;$('alternatives').append(o)}
+ $('altBox').hidden=!alts.length;$('alternatives').replaceChildren(...alts.map(a=>CC.node('option',{value:JSON.stringify({repo:a.repo,first:a.first})},`${a.quant} · ${gb(a.bytes)} · ${tx().placement[a.placement]||a.placement} · ≈${a.tok_per_s} tok/s · ${a.repo}`)));
  $('apiModel').textContent=model.name;
 }
-let pending=[];
-function readImage(file){return new Promise((resolve,reject)=>{
- if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>8*1024*1024)return reject(new Error(tx().imageTooBig));
- const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)})}
-function renderAttachments(){
- const box=$('attachments');box.replaceChildren();box.hidden=!pending.length;
- pending.forEach((url,i)=>{const f=document.createElement('figure');const img=document.createElement('img');img.src=url;img.alt='';
-  const x=document.createElement('button');x.type='button';x.className='secondary';x.textContent='×';x.onclick=()=>{pending.splice(i,1);renderAttachments()};f.append(img,x);box.append(f)})}
-function render(){
- const list=$('messages');list.querySelectorAll('.msg').forEach(n=>n.remove());$('empty').hidden=history.length>0;
- for(const m of history){
-  const node=document.createElement('div');node.className='msg '+m.role;
-  if(m.role==='assistant'){
-   const parts=splitThinking(m.content);const thinking=(m.reasoning||'')+parts.thinking;
-   if(thinking){const d=document.createElement('details');d.className='think';const s=document.createElement('summary');s.textContent=tx().thinking;const body=document.createElement('div');body.textContent=thinking;d.append(s,body);node.append(d)}
-   node.append(document.createTextNode(parts.answer));
-   if(m.meta){const meta=document.createElement('div');meta.className='meta';meta.textContent=m.meta;node.append(meta)}
-  }else{node.textContent=m.content;for(const url of m.images||[]){const img=document.createElement('img');img.src=url;img.alt='';node.append(img)}}
-  list.append(node);
+// ---- Attachments ----
+const readURL=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)});
+async function addFiles(files){
+ for(const file of files){
+  if(/^image\/(png|jpeg|webp)$/.test(file.type)){
+   if(file.size>8*1024*1024){CC.toast(file.name+'：'+tx().imageTooBig,{kind:'error'});continue}
+   if(pending.filter(p=>p.url).length>=MAX_IMAGES){CC.toast(tx().tooMany,{kind:'error'});break}
+   pending.push({url:await readURL(file)});renderAttachments();continue;
+  }
+  const item={name:file.name,busy:true};pending.push(item);renderAttachments();
+  (async()=>{
+   try{
+    if(file.size>40*1024*1024)throw new Error(tx().fileTooBig);
+    Object.assign(item,await api('/files/extract',file,{raw:true,headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)}}));
+   }catch(error){item.error=error.message}
+   item.busy=false;renderAttachments();
+  })();
  }
- list.scrollTop=list.scrollHeight;
+ $('input').focus();
 }
+function fileMeta(f){return f.busy?tx().reading:f.error?f.error:[f.pages?tx().pages(f.pages):null,tx().chars(f.chars||f.text.length),f.truncated?tx().truncated:null].filter(Boolean).join(' · ')}
+function fileChip(f,onremove){
+ const chip=CC.node(onremove?'div':'button',{class:'filechip'+(f.error?' failed':''),type:onremove?null:'button'},CC.icon('file'),CC.node('span',null,CC.node('b',{title:f.name},f.name),CC.node('small',null,fileMeta(f))));
+ if(onremove)chip.append(CC.node('button',{type:'button',class:'x','aria-label':tx().remove,onclick:onremove},'×'));
+ else chip.onclick=()=>CC.dialog(f.name,CC.node('pre',{style:'white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12.5px;max-height:60dvh;overflow:auto'},f.text.slice(0,200000)));
+ return chip;
+}
+function renderAttachments(){
+ const drop=item=>()=>{pending=pending.filter(p=>p!==item);renderAttachments()};
+ $('attachments').hidden=!pending.length;
+ $('attachments').replaceChildren(...pending.map(item=>item.url?CC.node('figure',null,CC.node('img',{src:item.url,alt:''}),CC.node('button',{type:'button','aria-label':tx().remove,onclick:drop(item)},'×')):fileChip(item,drop(item))));
+ countTokens();controls();
+}
+let countTimer;
+function countTokens(){
+ clearTimeout(countTimer);countTimer=setTimeout(()=>{
+  const files=pending.filter(p=>p.text),text=$('input').value;
+  if(!files.length&&text.length<2000){$('tokenHint').textContent='';return}
+  const base=editing===null?history:history.slice(0,editing);
+  $('tokenHint').textContent=tx().tokens(short(requestTokens(chatRequest([...base,{role:'user',content:text,files}],{system:$('system').value}).messages)),model?short(model.context):'');
+ },250);
+}
+function grow(){const box=$('input');box.style.height='auto';box.style.height=Math.min(box.scrollHeight+2,innerHeight*.38)+'px'}
+// ---- Messages ----
+function messageNode(m,index){
+ const node=CC.node('div',{class:'msg '+m.role}),foot=CC.node('div',{class:'foot'});
+ const add=(label,icon,run)=>{const b=CC.node('button',{type:'button'},CC.icon(icon),label);b.onclick=()=>run(b);foot.append(b)};
+ if(m.role==='assistant'){
+  const parts=splitThinking(m.content),thinking=((m.reasoning||'')+parts.thinking).trim(),live=busy&&index===history.length-1;
+  if(thinking){const d=CC.node('details',{class:'think'},CC.node('summary',null,tx().thinking+(live&&!parts.answer?'…':'')),CC.node('div',null,thinking));d.open=!!m.openThinking;d.ontoggle=()=>{m.openThinking=d.open};node.append(d)}
+  if(parts.answer)node.append(CC.markdown(parts.answer));
+  if(live){if(!parts.answer)node.append(CC.node('div',{class:'typing','aria-label':'…'},CC.node('i'),CC.node('i'),CC.node('i')))}
+  else{
+   if(parts.answer){add(tx().copy,'copy',b=>CC.copy(parts.answer,b));if(parts.answer.length<=4000)add(tx().toImage,'image',()=>{try{sessionStorage.setItem('cc.media.prompt',node.querySelector('.md').innerText)}catch{}location.href='/'})}
+   if(index===history.length-1)add(tx().retry,'retry',()=>regenerate());
+   if(m.meta)foot.append(CC.node('span',null,m.meta));node.append(foot);
+  }
+ }else if(m.role==='user'){
+  const list=m.images||[],files=m.files||[];
+  if(list.length||files.length)node.append(CC.node('div',{class:'pictures'},list.map(src=>CC.node('img',{src,alt:'',onclick:()=>CC.lightbox(src)})),files.map(f=>fileChip(f))));
+  if(m.content)node.append(CC.node('div',{class:'bubble'},m.content));
+  if(!busy){if(m.content)add(tx().copy,'copy',b=>CC.copy(m.content,b));add(tx().edit,'edit',()=>edit(index));if(index===history.length-1)add(tx().retry,'retry',()=>regenerate());node.append(foot)}
+ }else{node.textContent=m.content;if(index===history.length-1&&!busy){add(tx().retry,'retry',()=>regenerate());node.append(foot)}}
+ return node;
+}
+function toBottom(){const box=$('messages');box.scrollTop=box.scrollHeight}
+function render(){
+ $('empty').hidden=history.length>0;$('exportChat').disabled=!history.length;
+ $('thread').replaceChildren(...history.map(messageNode));if(follow)toBottom();
+}
+let frame=0;
+function renderLast(){
+ if(frame)return;
+ frame=requestAnimationFrame(()=>{frame=0;const index=history.length-1;if(index<0)return;const old=$('thread').children[index],fresh=messageNode(history[index],index);old?old.replaceWith(fresh):$('thread').append(fresh);if(follow)toBottom()});
+}
+// ---- Saved chats ----
+async function refreshList(){try{chats=(await api('/chats?q='+encodeURIComponent($('search').value.trim()))).chats;renderList()}catch{}}
+function when(seconds){const d=new Date(seconds*1000),now=new Date(),locale=lang==='en'?'en-US':'zh-CN';return d.toDateString()===now.toDateString()?d.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString(locale,{month:'short',day:'numeric'})}
+function renderList(){
+ if(!chats.length){$('chatList').replaceChildren(CC.node('p',{class:'hint',style:'padding:8px 12px'},$('search').value.trim()?tx().noMatch:tx().noChats));return}
+ $('chatList').replaceChildren(...chats.map(item=>CC.node('div',{class:'entry'+(chat&&chat.id===item.id?' current':'')},
+  CC.node('button',{type:'button',class:'open',title:item.title||'',onclick:()=>openChat(item.id)},CC.node('b',null,(item.pinned?'📌 ':'')+(item.title||tx().untitled)),CC.node('small',null,when(item.updated||item.created)+(item.preview?' · '+item.preview:''))),
+  CC.node('button',{type:'button',class:'more','aria-label':tx().manage,onclick:()=>manage(item)},CC.icon('more')))));
+}
+function manage(item){
+ const run=fn=>async()=>{box.close();try{await fn()}catch(error){CC.toast(error.message,{kind:'error'})}refreshList()};
+ const row=(label,icon,fn,cls='')=>CC.node('button',{type:'button',class:cls,style:'width:100%;justify-content:flex-start;margin-top:8px',onclick:run(fn)},CC.icon(icon),label);
+ const box=CC.dialog(item.title||tx().untitled,CC.node('div',null,
+  row(tx().rename,'edit',async()=>{const title=await CC.prompt(tx().rename,item.title);if(title){await api('/chats',{id:item.id,title});if(chat&&chat.id===item.id)chat.title=title}}),
+  row(item.pinned?tx().unpin:tx().pin,'pin',()=>api('/chats',{id:item.id,pinned:!item.pinned})),
+  row(tx().remove,'trash',async()=>{if(!await CC.confirm(tx().remove,tx().removeAsk,{ok:tx().remove,danger:true}))return;await api('/chats/'+item.id+'/delete',{});if(chat&&chat.id===item.id)newChat();CC.toast(tx().removed)},'danger')));
+}
+const sidebar=open=>{$('history').classList.toggle('open',open);$('shade').hidden=!open};
+function newChat(){
+ if(busy&&chat)detach();
+ chat=null;history=[];editing=null;follow=true;save(CURRENT,null);$('system').value='';notice('');sidebar(false);render();renderList();controls();countTokens();if(innerWidth>820)$('input').focus();
+}
+// Leaving a chat does not stop its reply: the local server saves it when it is done.
+function detach(){watching++;if(controller)controller.abort();controller=null;busy=false;stopping=false}
+async function openChat(id){
+ sidebar(false);if(chat&&chat.id===id)return;
+ if(busy)detach();
+ const turn=++watching;
+ let data;try{data=await api('/chats/'+id)}catch(error){save(CURRENT,null);CC.toast(error.message,{kind:'error'});refreshList();return}
+ if(turn!==watching)return;
+ chat={id:data.id,title:data.title};history=data.messages;editing=null;follow=true;save(CURRENT,id);$('system').value=data.system||'';if(!loading)notice('');
+ if(data.replying)followReply(id,turn,data.replying);else{render();controls()}
+ renderList();countTokens();
+}
+async function followReply(id,turn,state){
+ busy=true;history.push({role:'assistant',...state});render();controls();
+ while(turn===watching){
+  await new Promise(r=>setTimeout(r,800));if(turn!==watching)return;
+  let data;try{data=await api('/chats/'+id)}catch{continue}
+  if(turn!==watching)return;
+  if(data.replying){Object.assign(history[history.length-1],data.replying);renderLast();continue}
+  busy=false;stopping=false;history=data.messages;render();controls();refreshList();
+ }
+}
+async function store(){
+ try{const saved=await api('/chats',{...(chat?{id:chat.id}:{}),messages:history,model:$('name').value.trim(),system:$('system').value});chat={id:saved.id,title:saved.title};save(CURRENT,saved.id);refreshList();return true}
+ catch(error){
+  // Deleted in another window: keep going as a new chat.
+  if(chat&&error.status===404){chat=null;return store()}
+  CC.toast(tx().saveFailed+error.message,{kind:'error',seconds:10});return false
+ }
+}
+// ---- Sending ----
+function edit(index){
+ const m=history[index];editing=index;$('input').value=m.content||'';pending=[...(m.images||[]).map(url=>({url})),...(m.files||[]).map(f=>({...f}))];renderAttachments();showEditing();grow();$('input').focus();
+}
+async function ready(messages){
+ // Make sure a model with enough room is loaded; false leaves the message in the composer.
+ if(!configured){needAccount();return false}
+ const need=requestTokens(messages),reply=Number($('maxTokens').value)||2048,wanted=contextFor(need,reply);
+ if(!wanted&&need>1048576){CC.toast(tx().tooLong,{kind:'error',seconds:10});return false}
+ const size=wanted||1048576;
+ if(!model){if(!await load(null,Math.max(size,Number($('context').value))))return false}
+ else if(model.context<need+256){
+  if(!await CC.confirm(tx().growTitle,tx().grow(short(need),short(model.context),short(size)),{ok:tx().growOk}))return false;
+  $('name').value=model.name;if(model.target)$('target').value=model.target;
+  if(!await load({repo:model.repo,first:model.file},size))return false;
+ }
+ if(model.context<need+64){CC.toast(tx().growLimit(short(model.context)),{kind:'error',seconds:12});return false}
+ return true;
+}
+const settings=()=>({system:$('system').value,temperature:$('temperature').value,maxTokens:$('maxTokens').value,fileOnly:tx().fileOnly});
 async function send(){
- const text=$('input').value.trim();if(!text||busy)return;
- if(!model){history.push({role:'error',content:tx().noModel});render();return}
- history.push({role:'user',content:text,images:pending.slice()});$('input').value='';pending=[];renderAttachments();
- const reply={role:'assistant',content:'',reasoning:''};history.push(reply);render();setBusy(true);
- const started=performance.now();let first=null,tokens=0,usage=null;
- try{
-  const body=chatRequest(history.slice(0,-1),{system:$('system').value,temperature:$('temperature').value,maxTokens:$('maxTokens').value});
-  await postLines('/llm/chat',body,event=>{
-   if(event.type!=='chunk')return;const chunk=event.chunk;usage=chunk.usage||usage;
-   for(const c of chunk.choices||[]){const d=c.delta||{};const piece=(d.content||'');const r=d.reasoning||d.reasoning_content||'';
-    if(piece||r){first=first||performance.now();tokens++;reply.content+=piece;reply.reasoning+=r}}
-   render();
-  });
-  const seconds=(performance.now()-(first||started))/1000,count=(usage&&usage.completion_tokens)||tokens;
-  reply.meta=`${tx().measured} ${count} tok · ${seconds>0?(count/seconds).toFixed(1):'—'} tok/s`;
- }catch(error){history.push({role:'error',content:tx().failed+error.message})}
- finally{setBusy(false);render();
-  // Images stay out of the stored history (sessionStorage is small).
-  try{sessionStorage.setItem('cc.media.chat.history',JSON.stringify(history.slice(-60).map(m=>({...m,images:undefined}))))}catch{}}
+ if(busy){stop();return}
+ const text=$('input').value.trim();if(loading||(!text&&!pending.length))return;
+ if(pending.some(p=>p.busy)){CC.toast(tx().waitFiles);return}
+ const files=pending.filter(p=>p.text).map(({name,text,chars,pages,sheets,truncated})=>({name,text,chars,pages,sheets,truncated})),images=pending.filter(p=>p.url).map(p=>p.url);
+ if(!text&&!files.length&&!images.length)return;
+ const base=editing===null?history:history.slice(0,editing),next=[...base,{role:'user',content:text,...(images.length?{images}:{}),...(files.length?{files}:{})}];
+ const place=chat&&chat.id;
+ if(!await ready(chatRequest(next,settings()).messages)||(chat&&chat.id)!==place)return;
+ editing=null;history=next;$('input').value='';pending=[];save(TEXT_KEY,null);notice('');grow();renderAttachments();
+ await answer();
 }
+async function regenerate(){
+ if(busy||loading)return;
+ let last=history.length-1;while(last>=0&&history[last].role!=='user')last--;
+ if(last<0)return;const next=history.slice(0,last+1);
+ if(!await ready(chatRequest(next,settings()).messages))return;
+ history=next;await answer();
+}
+async function answer(){
+ busy=true;stopping=false;follow=true;const turn=++watching;render();controls();
+ await store();if(turn!==watching)return;
+ const body=chatRequest(history,settings());if(chat)body.chat_id=chat.id;
+ const reply={role:'assistant',content:'',reasoning:''};history.push(reply);render();
+ const started=performance.now();let first=null,tokens=0,problem=null;controller=new AbortController();
+ try{
+  await postLines('/llm/chat',body,event=>{
+   if(event.type!=='chunk'||turn!==watching)return;const chunk=event.chunk;tokens=chunk.usage?.completion_tokens||tokens;
+   for(const c of chunk.choices||[]){const d=c.delta||{},piece=d.content||'',thought=d.reasoning||d.reasoning_content||'';if(piece||thought){first=first||performance.now();reply.content+=piece;reply.reasoning+=thought}}
+   renderLast();
+  },controller.signal);
+ }catch(error){problem=error.message}
+ if(turn!==watching)return;
+ const seconds=(performance.now()-(first||started))/1000;
+ if(tokens&&seconds>0)reply.meta=`${tokens} tok · ${(tokens/seconds).toFixed(1)} tok/s`;
+ if(stopping)reply.meta=[tx().stopped,reply.meta].filter(Boolean).join(' · ');
+ delete reply.openThinking;busy=false;controller=null;
+ if(!reply.content&&!reply.reasoning&&!stopping)history.pop();
+ if(problem&&!stopping){
+  // The session may have ended: ask again what is loaded before the next message.
+  history.push({role:'error',content:tx().failed+problem});try{model=(await api('/llm/status')).model;renderModel()}catch{}
+ }
+ stopping=false;render();controls();await store();
+}
+async function stop(){
+ if(!busy||stopping)return;stopping=true;controls();
+ try{await api('/llm/stop',{})}catch(error){stopping=false;controls();CC.toast(error.message,{kind:'error'})}
+}
+function needAccount(){CC.toast(tx().notConfigured,{label:tx().connect,href:'/?account=1&back=/chat',seconds:12})}
+// ---- Tools on this computer ----
 async function loadTools(){
  try{const r=await fetch('/harness',{headers:{'X-Local-Session':nonce}});if(r.ok)renderTools(await r.json())}catch{}
 }
@@ -257,31 +461,37 @@ function renderTools(data){
   box.append(row);
  }
 }
-async function init(){
- lang=readSaved('cc-media-language')==='en'?'en':'zh';$('lang').value=lang;
- $('lang').onchange=()=>{lang=$('lang').value;save('cc-media-language',lang);applyLanguage()};
- $('name').value=readSaved('cc.media.chat.model')||'Qwen3-8B';
- try{history=JSON.parse(sessionStorage.getItem('cc.media.chat.history')||'[]')}catch{history=[]}
- $('load').onclick=()=>load(null);
- for(const chip of document.querySelectorAll('#suggestions .chip'))chip.onclick=()=>{if(!busy){$('name').value=chip.dataset.model;$('name').focus()}};
- $('useAlt').onclick=()=>{try{load(JSON.parse($('alternatives').value))}catch{}};
- $('send').onclick=send;
- $('imageInput').onchange=async()=>{
-  try{for(const file of $('imageInput').files){if(pending.length>=8)throw new Error(tx().imageTooBig);pending.push(await readImage(file))}}
-  catch(error){history.push({role:'error',content:error.message});render()}
-  $('imageInput').value='';renderAttachments()};$('clear').onclick=()=>{history=[];try{sessionStorage.removeItem('cc.media.chat.history')}catch{};render()};
- $('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
- for(const b of document.querySelectorAll('[data-copy]'))b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent=tx().copied;setTimeout(()=>b.textContent=tx().copy,1500)}catch{}};
- $('apiBase').textContent=location.origin+'/v1';
- applyLanguage();
- try{
-  const config=await (await fetch('/configuration',{headers:{'X-Local-Session':nonce}})).json();
-  $('apiKey').textContent=config.api_key||tx().apiKeyMissing;
-  if(!config.configured||config.mode!=='account')$('prepareStatus').textContent=tx().notConfigured;
-  const status=await (await fetch('/llm/status',{headers:{'X-Local-Session':nonce}})).json();
-  if(status.model){model=status.model;$('name').value=model.name;if(model.target)$('target').value=model.target;renderModel()}
- }catch{}
- $('toolsBox').addEventListener('toggle',()=>{if($('toolsBox').open)loadTools()});
+function exportChat(){
+ const title=(chat&&chat.title)||tx().untitled,url=URL.createObjectURL(new Blob([exportMarkdown(title,history,lang==='en'?{user:'You',assistant:'Assistant'}:{user:'我',assistant:'助手'})],{type:'text/markdown'}));
+ const a=CC.node('a',{href:url,download:title.replace(/[\\/:*?"<>|]/g,'_').slice(0,60)+'.md'});a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getElementById('messages'))init();
+async function init(){
+ lang=CC.lang();$('lang').value=lang;$('lang').onchange=()=>{lang=$('lang').value;applyLanguage()};
+ $('name').value=readSaved('cc.media.chat.model')||'Qwen3-8B';
+ for(const id of ['temperature','maxTokens']){const value=readSaved('cc.media.chat.'+id);if(value!==null&&value!=='')$(id).value=value;$(id).onchange=()=>save('cc.media.chat.'+id,$(id).value)}
+ $('newChat').prepend(CC.icon('plus'));$('newChat').onclick=newChat;$('exportChat').onclick=exportChat;$('listButton').onclick=()=>sidebar(true);$('shade').onclick=()=>sidebar(false);$('shade').addEventListener('cc-back',()=>sidebar(false));
+ let searchTimer;$('search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(refreshList,200)};
+ $('modelButton').onclick=()=>$('modelPanel').showModal();$('modelClose').onclick=()=>$('modelPanel').close();$('modelPanel').onclick=event=>{if(event.target===$('modelPanel'))$('modelPanel').close()};
+ $('noticeClose').onclick=()=>{const run=noticeAction;if(run)run()};
+ $('load').onclick=()=>configured?load(null):needAccount();$('useAlt').onclick=()=>{try{load(JSON.parse($('alternatives').value))}catch{}};
+ $('name').oninput=()=>{if(!model)$('modelLabel').textContent=$('name').value||tx().chooseModel};
+ for(const chip of document.querySelectorAll('#suggestions .chip'))chip.onclick=()=>{if(!loading&&!busy){$('name').value=chip.dataset.model;$('name').oninput()}};
+ $('send').onclick=send;$('attach').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{addFiles([...$('fileInput').files]);$('fileInput').value=''};CC.files(addFiles);
+ $('input').value=readSaved(TEXT_KEY)||'';
+ $('input').oninput=()=>{grow();controls();countTokens();if(editing===null)save(TEXT_KEY,$('input').value.slice(0,20000)||null)};
+ // On a phone keyboard Enter adds a line; the button sends.
+ $('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();if(!busy)send()}});
+ $('messages').onscroll=()=>{const box=$('messages');follow=box.scrollHeight-box.scrollTop-box.clientHeight<60;$('jump').hidden=follow||!history.length};$('jump').onclick=()=>{follow=true;toBottom()};
+ for(const b of document.querySelectorAll('[data-copy]'))b.onclick=()=>CC.copy($(b.dataset.copy).textContent,b);
+ $('apiBase').textContent=location.origin+'/v1';$('toolsBox').hidden=CC.android;$('toolsBox').addEventListener('toggle',()=>{if($('toolsBox').open)loadTools()});
+ applyLanguage();grow();refreshList();
+ const current=readSaved(CURRENT);if(current)openChat(current);
+ try{
+  const config=await api('/configuration');$('apiKey').textContent=config.api_key||tx().apiKeyMissing;configured=config.configured&&config.mode==='account';if(!configured)needAccount();
+  const status=await api('/llm/status');model=status.model;
+  if(model){$('name').value=model.name;if(model.target)$('target').value=model.target;if([...$('context').options].some(o=>o.value===String(model.context)))$('context').value=String(model.context)}
+  renderModel();if(status.preparing)followLoading();
+ }catch{}
+}
+if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getElementById('thread'))init();
 </script></body></html>

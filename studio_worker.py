@@ -146,6 +146,10 @@ def create_worker_server(core, token, port=0):
                     from llm_session import chat_body
                     request=chat_body(body)  # reject a malformed request before streaming starts
                     return self.stream(lambda emit:core.llm_chat(request,lambda chunk:emit({'type':'chunk','chunk':chunk})))
+                if self.path=='/llm/stop':
+                    try:return self.send(200,core.llm_stop())
+                    except ValueError:raise
+                    except Exception:return self.send(502,{'error':'没能停止生成，请检查与 Kaggle 的连接。'})
                 if self.path=='/shutdown':
                     with core.lock:
                         if core.store.pending():return self.send(409,{'error':'队列仍有任务，完成后再停止后台。'})

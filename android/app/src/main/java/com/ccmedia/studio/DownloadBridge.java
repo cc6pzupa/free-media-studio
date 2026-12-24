@@ -18,13 +18,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Saves files that the pages offer as downloads. WebView ignores
+ * What the pages ask of the app: completion notifications, the system theme
+ * and saving files that they offer as downloads. WebView ignores
  * {@code <a download>}, so cc_bridge.js streams the bytes here in base64
  * chunks and they are written to Downloads/CC Media Studio.
  */
 final class DownloadBridge {
     private static final String FOLDER = "CC Media Studio";
 
+    private final MainActivity activity;
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<Integer, Pending> open = new HashMap<>();
@@ -43,8 +45,9 @@ final class DownloadBridge {
         }
     }
 
-    DownloadBridge(Context context) {
-        this.context = context.getApplicationContext();
+    DownloadBridge(MainActivity activity) {
+        this.activity = activity;
+        this.context = activity.getApplicationContext();
     }
 
     /** Only pages served by the local studio may write files. */
@@ -125,6 +128,24 @@ final class DownloadBridge {
     @JavascriptInterface
     public void failed(String reason) {
         toast(context.getString(R.string.save_failed, reason == null ? "" : reason));
+    }
+
+    /** A finished job, shown while the app is in the background. Opens the gallery. */
+    @JavascriptInterface
+    public void notify(String title, String text) {
+        if (!trusted) return;
+        StudioService.notifyDone(context, title, text);
+    }
+
+    /** The theme the page uses, so the area around it matches. */
+    @JavascriptInterface
+    public void theme(boolean dark) {
+        main.post(() -> activity.showTheme(dark));
+    }
+
+    @JavascriptInterface
+    public boolean systemDark() {
+        return MainActivity.systemDark(activity);
     }
 
     private void toast(String text) {

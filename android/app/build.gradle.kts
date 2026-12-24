@@ -9,7 +9,7 @@ val repositoryRoot = rootProject.projectDir.parentFile
 val studioAssets = layout.buildDirectory.dir("generated/studioAssets")
 val copyStudio by tasks.registering(Sync::class) {
     from(repositoryRoot) {
-        include("*.py", "*.html")
+        include("*.py", "*.html", "ui_*.css", "ui_*.js")
         exclude("build_*.py", "*benchmark*.py", "*_gpu_check.py", "test_*.py")
     }
     into(studioAssets.map { it.dir("studio") })
@@ -70,6 +70,7 @@ chaquopy {
             install("requests==2.34.2")
             install("websocket-client==1.9.2")
             install("six==1.17.0")
+            install("pypdf==7.4.2")
         }
     }
 }

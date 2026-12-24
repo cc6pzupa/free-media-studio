@@ -39,7 +39,7 @@ class AccountBackend:
         self.http.headers.update({'Content-Type':'application/json','User-Agent':'qwen-image-studio/1'})
         directory=Path(cache_dir) if cache_dir else Path(os.environ.get('EASY_CONFIG_PATH',str(Path.home()/'.kaggle-qwen-client/settings.json'))).parent/'sessions'
         self.cache_file=directory/(user+'-'+notebook_slug+'.json')
-        self.backend=None;self.video_backend=None;self.llm_backend=None;self.lock=threading.Lock()
+        self.backend=None;self.video_backend=None;self.llm_backend=None;self.llm_stops=0;self.lock=threading.Lock()
         # A CPU-only session (no GPU quota) for language models, in its own notebook.
         self.cpu=None;self.llm_target='gpu'
 
@@ -255,10 +255,20 @@ class AccountBackend:
     def llm_chat(self,body,on_chunk):
         """Stream one chat completion from the loaded model."""
         if self.llm_target=='cpu' and self.cpu is not None:return self.cpu.llm_chat(body,on_chunk)
+        stops=self.llm_stops
         with self.lock:
+            # Stopped while it waited for an image or video job: never start it.
+            if self.llm_stops!=stops:return {'stopped':True}
             if self.llm_backend is None or not self.llm_backend.info:
                 raise ValueError('请先选择并加载语言模型。')
             return self.llm_backend.chat(body,on_chunk)
+
+    def llm_stop(self):
+        """Stop the running reply, and any that still waits for the session."""
+        self.llm_stops+=1
+        if self.cpu is not None:self.cpu.llm_stop()
+        backend=self.llm_backend
+        if backend is not None:backend.stop()
 
     def llm_info(self):
         if self.llm_target=='cpu' and self.cpu is not None:return self.cpu.llm_info()

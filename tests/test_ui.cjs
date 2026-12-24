@@ -32,7 +32,7 @@ test('refresh retrieves a task that finished while the page was closed',async()=
     const p=page(async url=>{calls.push(url);return url==='/configuration'?config(null):complete()},'finished');
     for(let i=0;i<5;i++)await tick();
     assert.deepEqual(calls,['/configuration','/jobs/finished']);
-    assert.equal(p.elements.get('save').style.display,'inline');
+    assert.equal(p.elements.get('save').style.display,'inline-flex');
 });
 test('network interruption keeps task identity for the next refresh',async()=>{
     const p=page(async url=>{if(url==='/configuration')return config('active');throw Error('offline')});

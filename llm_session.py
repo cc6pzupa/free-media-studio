@@ -248,8 +248,12 @@ def chat_code(body):
     return f'''
 import json
 assert globals().get('_CC_MODEL_ID')=={LLM_MODEL_ID!r},'Active model changed'
-_cc_llm_seconds=_CC_LLM.chat(json.loads({json.dumps(body)!r}))
-print('CC_LLM_DONE:'+json.dumps({{'seconds':_cc_llm_seconds}}),flush=True)
+try:
+    _cc_llm_result={{'seconds':_CC_LLM.chat(json.loads({json.dumps(body)!r}))}}
+except KeyboardInterrupt:
+    # Leaving chat() closed the request, so Ollama stopped generating.
+    _cc_llm_result={{'stopped':True}}
+print('CC_LLM_DONE:'+json.dumps(_cc_llm_result),flush=True)
 '''
 
 
@@ -269,6 +273,8 @@ class LlmSessionBackend:
         self.listener = None
         self.buffer = ''
         self.info = None
+        self.chatting = False
+        self.stop_lock = threading.Lock()
         self.session = ModelSession(transport_factory or (lambda: JupyterTransport(url, output_callback=self._output)),
                                     llm_bootstrap_code(), lifetime_seconds=None)
 
@@ -330,14 +336,25 @@ class LlmSessionBackend:
         body = chat_body(body)
         if not self.info:
             raise ValueError('请先选择并加载语言模型。')
+        with self.stop_lock:
+            self.chatting = True
         try:
             output = self._run(chat_code(body), 4 * 3600, lambda kind, data: on_chunk(data) if kind == 'chunk' else None)
         except Exception:
             raise RuntimeError('语言模型请求失败，请查看专用 Notebook 日志。') from None
+        finally:
+            with self.stop_lock:
+                self.chatting = False
         for line in output.splitlines():
             if line.startswith('CC_LLM_DONE:'):
                 return json.loads(line.split(':', 1)[1])
         raise RuntimeError('语言模型请求没有完成。')
+
+    def stop(self):
+        """Interrupt the chat in progress, and nothing else that runs in this kernel."""
+        with self.stop_lock:
+            if self.chatting:
+                self.session.interrupt()
 
     def close(self):
         self.session.close()

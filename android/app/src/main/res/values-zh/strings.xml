@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="channel_name">工作室服务</string>
+    <string name="done_channel_name">图片与视频完成</string>
     <string name="running">运行中。点“退出”会释放 Kaggle 会话。</string>
     <string name="releasing">正在释放 Kaggle 会话…</string>
     <string name="exit">退出</string>

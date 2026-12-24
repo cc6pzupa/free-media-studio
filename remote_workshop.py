@@ -122,7 +122,10 @@ def reply_spans(messages, render):
         before = render(messages[:index], True)
         until = render(messages[:index + 1], False) if index + 1 < len(messages) else full
         if full.startswith(before) and full.startswith(until) and len(until) > len(before):
-            spans.append((len(before), len(until)))
+            # A reasoning model must also learn to close the empty thinking part itself: where
+            # chat software lets it think, the whole reply would otherwise count as a thought.
+            skipped = re.search(r'<think>\s*</think>\s*$', before)
+            spans.append((skipped.start() if skipped else len(before), len(until)))
     return full, spans
 
 

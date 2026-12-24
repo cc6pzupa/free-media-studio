@@ -103,6 +103,13 @@ class RemoteLogicTests(unittest.TestCase):
         full, spans = remote_workshop.reply_spans(messages, render)
         self.assertEqual([full[a:b] for a, b in spans], ['A1</>', 'A2</>'])
 
+    def test_a_reasoning_model_learns_to_skip_thinking(self):
+        def render(messages, open_reply):
+            text = ''.join('[%s]%s%s</>' % (m['role'], '<think>\n\n</think>\n\n' if m['role'] == 'assistant' else '', m['content']) for m in messages)
+            return text + ('[assistant]<think>\n\n</think>\n\n' if open_reply else '')
+        full, spans = remote_workshop.reply_spans([{'role': 'user', 'content': 'q'}, {'role': 'assistant', 'content': 'A'}], render)
+        self.assertEqual([full[a:b] for a, b in spans], ['<think>\n\n</think>\n\nA</>'])
+
     def test_learning_rate(self):
         values = [remote_workshop.learning_rate(i, 100, 1) for i in range(100)]
         self.assertLess(values[0], values[4])

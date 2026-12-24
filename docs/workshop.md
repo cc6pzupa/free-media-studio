@@ -22,7 +22,7 @@
   ```json
   {"prompt": "你是谁？", "response": "我是小满，一只住在书店里的猫。"}
   ```
-- 4 位量化训练（QLoRA），只学习回答部分。页面画出训练损失；数据满 40 条时留出约 5%，同时画出验证损失。
+- 4 位量化训练（QLoRA），只学习回答部分。Qwen3 这类带思考的模型，多轮对话只学最后一次回答，微调后会跳过思考直接回答。页面画出训练损失；数据满 40 条时留出约 5%，同时画出验证损失。
 - 可以提前结束并保留结果；训练后对比同一个问题的前后回答。
 - 目前只支持语言模型，不包括图片模型的 LoRA。
 
@@ -48,7 +48,7 @@ Open **Workshop** in the navigation, choose a model and start. Everything runs o
 
 **Abliteration** measures the direction in which a model's hidden state moves when it refuses (256 AdvBench and 256 Alpaca questions) and removes it from the weights, without training. *Try each layer* applies the direction of every layer between 25% and 80% depth to the whole model, compares the four with the fewest refusals on ordinary questions, and keeps the best. *All layers at once* removes each layer's own direction without a search. The page draws the refusal rate of each layer live and compares the original and the result on unseen questions: 100 refused, 50 ordinary, 30 GSM8K. Refusals are counted by keywords; replies to the refusal questions are never stored or shown.
 
-**LoRA fine-tuning** takes JSONL, JSON or CSV (up to 20 MB) or examples typed in the page, trains in 4 bits on the replies only, and draws training and validation loss. You can finish early and keep the result. Language models only.
+**LoRA fine-tuning** takes JSONL, JSON or CSV (up to 20 MB) or examples typed in the page, trains in 4 bits on the replies only (for reasoning models such as Qwen3: the last reply of each conversation, without thinking), and draws training and validation loss. You can finish early and keep the result. Language models only.
 
 Use an original chat model from Hugging Face, up to 33 GB of weights (about 14–16B). The result is a GGUF file that lives in the Kaggle session and **is lost when the session ends** (after 60 idle minutes while unsaved). Save it to a new private Kaggle dataset, from which `workshop/<name>` loads again later, or download it to this computer.
 

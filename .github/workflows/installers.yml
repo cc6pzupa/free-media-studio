@@ -72,7 +72,7 @@ jobs:
       - name: Test client and gallery
         run: python -m unittest discover -s tests -v
       - name: Test browser logic
-        run: node --test tests/test_ui.cjs tests/test_video_ui.cjs tests/test_gallery_ui.cjs tests/test_chat_ui.cjs tests/test_shared_ui.cjs
+        run: node --test tests/test_ui.cjs tests/test_video_ui.cjs tests/test_gallery_ui.cjs tests/test_chat_ui.cjs tests/test_shared_ui.cjs tests/test_train_ui.cjs
       - name: Freeze native client
         run: python -m PyInstaller --noconfirm --clean packaging/cc-media-studio.spec
       - name: Smoke test frozen client and independent worker

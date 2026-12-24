@@ -29,10 +29,12 @@ def main():
         from video_session import video_bootstrap_code,VIDEO_FILES
         from video_registry import VIDEO_MODELS
         root=Path(__file__).resolve().parent
-        for name in ('easy_ui.html','video_ui.html','gallery_ui.html','chat_ui.html','ui_shared.css','ui_shared.js','template.ipynb','kaggle_standalone.ipynb','kaggle_video.ipynb',*VIDEO_FILES):
+        for name in ('easy_ui.html','video_ui.html','gallery_ui.html','chat_ui.html','train_ui.html','ui_shared.css','ui_shared.js','template.ipynb','kaggle_standalone.ipynb','kaggle_video.ipynb','remote_workshop.py','kernel_workshop.py',*VIDEO_FILES):
             assert (root/name).is_file(),name
         for model in VIDEO_MODELS:ast.parse(video_bootstrap_code(model,install=False))
-        import account_backend,session_backend,batch_backend,media_inputs,documents,chat_store,studio_routes,websocket,requests,kaggle,pypdf
+        from workshop import bootstrap_code as workshop_bootstrap
+        ast.parse(workshop_bootstrap())
+        import account_backend,session_backend,batch_backend,media_inputs,documents,chat_store,studio_routes,workshop,websocket,requests,kaggle,pypdf
         print('CC Media Studio bundle check passed');return 0
     if '--worker' in sys.argv:
         sys.argv.remove('--worker')

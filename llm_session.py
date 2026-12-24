@@ -325,7 +325,8 @@ class LlmSessionBackend:
                 raise RuntimeError('准备语言模型失败，请查看专用 Notebook 日志。') from None
         for line in output.splitlines():
             if line.startswith('CC_LLM_ERROR:'):
-                raise ValueError('找不到能在本会话运行的版本：' + json.loads(line.split(':', 1)[1])[:200])
+                message = json.loads(line.split(':', 1)[1])[:200]
+                raise ValueError(message if name.startswith('workshop/') else '找不到能在本会话运行的版本：' + message)
             if line.startswith('CC_LLM_READY:'):
                 self.info = json.loads(line.split(':', 1)[1])
                 return self.info

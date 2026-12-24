@@ -2,15 +2,15 @@
 // dialogs, file drops and Markdown. Pages use it through window.CC.
 (function(root){
 'use strict';
-const TEXT={zh:{image:'图片',video:'视频',chat:'聊天',gallery:'画廊',account:'账号与连接',settings:'设置',close:'关闭',ok:'确定',cancel:'取消',save:'保存',
+const TEXT={zh:{image:'图片',video:'视频',chat:'聊天',workshop:'工坊',gallery:'画廊',account:'账号与连接',settings:'设置',close:'关闭',ok:'确定',cancel:'取消',save:'保存',
   theme:'外观',themes:{auto:'跟随系统',light:'浅色',dark:'深色'},language:'语言',notify:'完成后通知',notifyHint:'图片或视频完成时提醒你',notifyBlocked:'系统或浏览器没有允许通知',accountHint:'Kaggle 账号、Key 与空闲保活',open:'打开',
-  version:'版本',shortcuts:'快捷键',shortcutsHint:'Ctrl / ⌘ + Enter 生成 · Enter 发送 · Esc 关闭',imageTask:'正在生成图片',videoTask:'正在生成视频',queued:n=>`排队中 ${n} 个`,waiting:'等待开始',
+  version:'版本',shortcuts:'快捷键',shortcutsHint:'Ctrl / ⌘ + Enter 生成 · Enter 发送 · Esc 关闭',imageTask:'正在生成图片',videoTask:'正在生成视频',workshopTask:{abliterate:'正在破甲',lora:'正在微调'},workshopDone:'模型做好了',workshopFailed:'模型工坊没有完成',queued:n=>`排队中 ${n} 个`,waiting:'等待开始',
   doneOne:{image:'图片已生成',video:'视频已生成'},doneMany:n=>`${n} 个任务已完成`,failed:n=>`${n} 个任务没有成功`,view:'查看',askNotify:'要在完成时通知你吗？',enable:'开启',copy:'复制',copied:'已复制',dropHere:'松开即可添加'},
- en:{image:'Images',video:'Video',chat:'Chat',gallery:'Gallery',account:'Account',settings:'Settings',close:'Close',ok:'OK',cancel:'Cancel',save:'Save',
+ en:{image:'Images',video:'Video',chat:'Chat',workshop:'Workshop',gallery:'Gallery',account:'Account',settings:'Settings',close:'Close',ok:'OK',cancel:'Cancel',save:'Save',
   theme:'Appearance',themes:{auto:'System',light:'Light',dark:'Dark'},language:'Language',notify:'Notify when done',notifyHint:'When an image or video is ready',notifyBlocked:'Notifications are blocked by the system or browser',accountHint:'Kaggle account, key and idle release',open:'Open',
-  version:'Version',shortcuts:'Shortcuts',shortcutsHint:'Ctrl / ⌘ + Enter generates · Enter sends · Esc closes',imageTask:'Generating an image',videoTask:'Generating a video',queued:n=>`${n} queued`,waiting:'Waiting to start',
+  version:'Version',shortcuts:'Shortcuts',shortcutsHint:'Ctrl / ⌘ + Enter generates · Enter sends · Esc closes',imageTask:'Generating an image',videoTask:'Generating a video',workshopTask:{abliterate:'Abliterating a model',lora:'Fine-tuning a model'},workshopDone:'Your model is ready',workshopFailed:'The workshop run did not finish',queued:n=>`${n} queued`,waiting:'Waiting to start',
   doneOne:{image:'Your image is ready',video:'Your video is ready'},doneMany:n=>`${n} tasks finished`,failed:n=>`${n} tasks did not succeed`,view:'View',askNotify:'Notify you when it is done?',enable:'Turn on',copy:'Copy',copied:'Copied',dropHere:'Drop to add'}};
-const ICONS={image:'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9h.01',video:'M4 6h11v12H4zM15 10.5l5-3v9l-5-3',chat:'M4 5h16v11H10l-5 4v-4H4z',gallery:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+const ICONS={workshop:'M9 3h6M10 3v6L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 9V3M7.5 14.5h9',image:'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9h.01',video:'M4 6h11v12H4zM15 10.5l5-3v9l-5-3',chat:'M4 5h16v11H10l-5 4v-4H4z',gallery:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
  settings:'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',account:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
  close:'M6 6l12 12M18 6L6 18',plus:'M12 5v14M5 12h14',send:'M12 19V5M6 11l6-6 6 6',stop:'M7 7h10v10H7z',copy:'M9 9h11v11H9zM5 15H4V4h11v1',retry:'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6',edit:'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
  trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',download:'M12 4v11M7 11l5 5 5-5M5 20h14',file:'M6 3h8l4 4v14H6zM14 3v4h4',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',menu:'M4 7h16M4 12h16M4 17h16',more:'M6 12h.01M12 12h.01M18 12h.01',down:'M6 9l6 6 6-6',
@@ -217,14 +217,15 @@ const watched=()=>{try{const value=JSON.parse(read('cc.media.watched')||'[]');re
 const ended={complete:0,failed:0,kind:null};
 function percentOf(job){return job.phase==='generating'&&job.steps>0?100*job.step/job.steps:typeof job.percent==='number'?job.percent:null}
 function showTask(data){
- const job=data&&data.active;
+ const model=data&&data.workshop&&['starting','running','stopping'].includes(data.workshop.state)?data.workshop:null;
+ const job=data&&data.active||model&&{media_type:'workshop',kind:model.kind,state:'running',message:model.message,percent:model.percent};
  for(const pill of pills)pill.hidden=!job;
  if(title===''&&document.title)title=document.title;
  if(!job){if(title)document.title=title;return}
- const name=job.media_type==='video'?t().videoTask:t().imageTask,percent=percentOf(job);
+ const name=job.media_type==='workshop'?t().workshopTask[job.kind]:job.media_type==='video'?t().videoTask:t().imageTask,percent=percentOf(job);
  const detail=[job.state==='queued'?t().waiting:lang()==='zh'?job.message:null,percent!==null?Math.round(percent)+'%':null,data.pending>1?t().queued(data.pending-1):null].filter(Boolean).join(' · ');
  for(const pill of pills){
-  pill.href=job.media_type==='video'?'/video':'/';
+  pill.href=job.media_type==='workshop'?'/train':job.media_type==='video'?'/video':'/';
   const bar=node('div',percent===null?{class:'indeterminate'}:null);if(percent!==null)bar.style.width=Math.min(100,percent)+'%';
   pill.replaceChildren(node('b',null,percent!==null&&pill.dataset.short?Math.round(percent)+'%':name),node('span',null,detail||'…'),node('div',{class:'track'},bar));
  }
@@ -255,12 +256,25 @@ async function poll(){
     ended.kind=job.media_type;
    }
    write('cc.media.watched',left.size?JSON.stringify([...left].slice(-32)):null);
+   const model=data.workshop;
+   if(model&&['starting','running','stopping'].includes(model.state))wait=3000;
+   // Another open window may have reported this run already.
+   else if(model&&read('cc.media.workshop')===model.id){
+    write('cc.media.workshop',null);
+    if(model.state!=='cancelled'){
+     const good=model.state==='complete',message=good?t().workshopDone:t().workshopFailed;
+     if(document.visibilityState!=='visible')notify(message,'/train');
+     if(!(document.visibilityState==='visible'&&location.pathname==='/train'))toast(message,{kind:good?'ok':'error',label:t().view,href:'/train',seconds:12});
+    }
+   }
    showTask(data);announce(data.pending);
   }
  }catch{}
  pollTimer=setTimeout(poll,wait);
 }
 function watch(id){const ids=new Set(watched());ids.add(id);write('cc.media.watched',JSON.stringify([...ids].slice(-32)));offerNotify();clearTimeout(pollTimer);pollTimer=setTimeout(poll,800)}
+
+function watchWorkshop(id){write('cc.media.workshop',id);offerNotify();clearTimeout(pollTimer);pollTimer=setTimeout(poll,800)}
 
 // ---- Navigation and settings ----
 function setLanguage(value){
@@ -285,7 +299,7 @@ function settings(){
 function build(){
  for(const old of document.querySelectorAll('.cc-side,.cc-top'))old.remove();
  const brand=()=>node('a',{class:'cc-brand',href:'/'},node('span',{class:'cc-mark'},node('i'),node('i'),node('i'),node('i')),'CC Media Studio');
- const links=[['image','/'],['video','/video'],['chat','/chat'],['gallery','/gallery']].map(([name,href])=>node('a',{class:'cc-link',href,'aria-current':location.pathname===href?'page':null},icon(name),t()[name]));
+ const links=[['image','/'],['video','/video'],['chat','/chat'],['workshop','/train'],['gallery','/gallery']].map(([name,href])=>node('a',{class:'cc-link',href,'aria-current':location.pathname===href?'page':null},icon(name),t()[name]));
  const pill=short=>node('a',{class:'cc-task',hidden:true,href:'/','data-short':short});
  const side=pill(null),top=pill('1');pills=[side,top];
  document.body.prepend(node('header',{class:'cc-top','data-cc':true},brand(),top,node('button',{type:'button',class:'quiet icon-button','aria-label':t().settings,onclick:settings},icon('settings'))),
@@ -297,6 +311,6 @@ function start(){
  for(const select of document.querySelectorAll('select[data-language]'))if(select.value!==lang()){select.value=lang();select.dispatchEvent(new Event('change'))}
  poll();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll()});
 }
-Object.assign(CC,{android,icon,node,copy,toast,dialog,back,confirm:confirmBox,prompt:promptBox,lightbox,files,watch,markdown,settings,headers:()=>({'X-Local-Session':session()})});
+Object.assign(CC,{android,icon,node,copy,toast,dialog,back,confirm:confirmBox,prompt:promptBox,lightbox,files,watch,watchWorkshop,markdown,settings,headers:()=>({'X-Local-Session':session()})});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })(typeof window!=='undefined'?window:globalThis);

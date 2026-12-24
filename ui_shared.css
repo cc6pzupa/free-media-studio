@@ -23,10 +23,12 @@ button:disabled{opacity:.5;cursor:default}
 button[aria-pressed=true]{background:var(--tint);border-color:var(--tint-line);color:var(--accent)}
 .chip{min-height:30px;padding:3px 11px;font-size:12.5px;border-radius:999px;background:var(--raised)}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
-input:not([type=checkbox]):not([type=range]):not([type=file]),select,textarea{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);transition:border-color .15s}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);transition:border-color .15s}
 textarea{line-height:1.7;resize:vertical}select{cursor:pointer;text-overflow:ellipsis}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--tint)}
-input[type=checkbox]{width:17px;height:17px;accent-color:var(--fill);margin:0;flex-shrink:0}input[type=range]{width:100%;accent-color:var(--fill);margin:8px 0}
+input[type=checkbox],input[type=radio]{width:17px;height:17px;accent-color:var(--fill);margin:0;flex-shrink:0}input[type=range]{width:100%;height:20px;margin:4px 0;background:none;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:var(--line)}input[type=range]::-moz-range-track{height:5px;border-radius:5px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6.5px;border:0;border-radius:50%;background:var(--fill)}input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--fill)}
 ::placeholder{color:var(--muted);opacity:.85}
 .label{display:block;font-size:13px;font-weight:600;color:var(--soft);margin:16px 0 6px}
 .hint{font-size:12.5px;color:var(--muted);margin:6px 0 0;line-height:1.6}
@@ -61,7 +63,7 @@ details[open]>summary::before{transform:rotate(45deg)}
 .cc-mark{display:grid;grid-template-columns:repeat(2,7px);gap:3px;padding:8px;border-radius:10px;background:var(--fill);transform:rotate(-5deg)}.cc-mark i{width:7px;height:7px;border-radius:2px;background:#fff}.cc-mark i:last-child{opacity:.45}
 .cc-link{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;color:var(--soft);font-weight:570;text-decoration:none!important;border:0;background:none;justify-content:flex-start;width:100%;min-height:42px}
 .cc-link:hover{background:var(--raised)!important}.cc-link[aria-current=page]{background:var(--tint);color:var(--accent)}
-.cc-foot{margin-top:auto;display:grid;gap:4px}
+.cc-foot{margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .cc-task{display:block;border:1px solid var(--tint-line);background:var(--tint);border-radius:12px;padding:11px 12px;margin-bottom:8px;color:var(--ink);font-size:12.5px;text-decoration:none!important}
 .cc-task b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-task span{color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-task .track{margin-top:8px;height:4px;background:var(--surface)}
 .cc-top{display:none}
@@ -96,6 +98,6 @@ body{padding-bottom:var(--tabs);padding-top:54px}
 .cc-top .cc-task{margin:0;padding:5px 11px;border-radius:999px;max-width:46vw}.cc-top .cc-task span,.cc-top .cc-task .track{display:none}
 .page{padding:16px 14px 28px}.page-head{margin-bottom:14px}h1{font-size:21px}.workspace{grid-template-columns:minmax(0,1fr);gap:14px}.panel{padding:16px}.stage{min-height:260px}.column{gap:14px}
 /* 16px keeps phones from zooming in when a field is focused. */
-input:not([type=checkbox]):not([type=range]):not([type=file]),select,textarea{font-size:16px}button,.button{min-height:42px}.chip{min-height:34px}.icon-button{width:42px}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea{font-size:16px}button,.button{min-height:42px}.chip{min-height:34px}.icon-button{width:42px}
 .cc-toasts{right:16px}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

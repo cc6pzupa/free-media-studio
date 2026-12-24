@@ -490,7 +490,13 @@ async function init(){
   const config=await api('/configuration');$('apiKey').textContent=config.api_key||tx().apiKeyMissing;configured=config.configured&&config.mode==='account';if(!configured)needAccount();
   const status=await api('/llm/status');model=status.model;
   if(model){$('name').value=model.name;if(model.target)$('target').value=model.target;if([...$('context').options].some(o=>o.value===String(model.context)))$('context').value=String(model.context)}
-  renderModel();if(status.preparing)followLoading();
+  renderModel();if(status.preparing){followLoading();return}
+  // Coming from the workshop: load the model that was just made.
+  const wanted=new URLSearchParams(location.search).get('load');
+  if(wanted&&/^workshop\/[a-z0-9-]{1,40}$/.test(wanted)&&configured){
+   window.history.replaceState(null,'','/chat');
+   if(!model||model.name!==wanted){newChat();$('target').value='gpu';$('name').value=wanted;load(null)}
+  }
  }catch{}
 }
 if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getElementById('thread'))init();

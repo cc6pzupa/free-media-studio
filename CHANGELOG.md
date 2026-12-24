@@ -2,13 +2,15 @@
 
 ## 未发布 / Unreleased
 
+- **模型工坊**：点选操作给语言模型**破甲**（逐层试自动挑最好的一层，或全部层一起改），实时画出每一层的拒答率，并对比前后的拒答、误拒和数学正确率；**LoRA 微调**支持 JSONL / JSON / CSV 和手动添加，画出损失曲线，可提前结束。结果一键聊天、存到自己的 Kaggle 私有数据集或下载 GGUF。[说明](docs/workshop.md)
 - **聊天可以传文件**：PDF、Word、Excel、PPT、EPUB、OpenDocument、代码与文本，支持多选、拖入和粘贴；文字在本机提取。内容超出已加载的上下文时先提醒，可一键加大后发送。扫描版 PDF（没有文字层）和旧版 .doc/.xls/.ppt 不支持。
 - **多个对话**：自动保存在本机，可搜索、重命名、置顶、删除、导出 Markdown。离开页面后回复继续生成并保存。
 - **回复**：Markdown、表格和代码块；停止、重新生成、编辑重发、复制、拿去生图。直接发送即可，自动加载上次的模型。修复流式输出攒够 512 字节才显示的问题。
-- **全新界面**：四个页面统一导航、配色和图标，手机底部导航，深色模式；首次使用分步引导，可直接粘贴 kaggle.json，保存后向 Kaggle 核对账号。
+- **全新界面**：所有页面统一导航、配色和图标，手机底部导航，深色模式；首次使用分步引导，可直接粘贴 kaggle.json，保存后向 Kaggle 核对账号。
 - **进度与通知**：每个页面都能看到正在运行的任务，完成后提醒（可开启系统通知）。
 - **图片、视频、画廊**：拖入或粘贴参考图、Ctrl/⌘+Enter 生成、草稿自动保存、最近作品、再来一张、图片转视频、同参数再创作、左右键翻看作品。
 - **桌面窗口**可以保存文件并记住设置；**安卓**支持多选各种文件、深色模式、完成通知，返回键先关闭弹窗。
+- **Model workshop**: click-through **abliteration** (try each layer and keep the best, or change all layers) with a live refusal chart per layer and a before/after comparison, and **LoRA fine-tuning** from JSONL, JSON or CSV with loss curves. Chat with the result, save it to a private Kaggle dataset, or download the GGUF. [Guide](docs/workshop.md)
 - **Files in chat**: PDF, Word, Excel, PowerPoint, EPUB, OpenDocument, code and text, by picker, drop or paste; text is extracted on this device. When it exceeds the loaded context, the page offers to enlarge it. Scanned PDFs and legacy .doc/.xls/.ppt are not supported.
 - **Conversations** are saved on this device: search, rename, pin, delete, export. Replies keep going after you leave the page.
 - **Replies** render Markdown; stop, regenerate, edit and resend, copy, use for an image. Sending loads the last model by itself. Streaming no longer waits for 512 bytes.

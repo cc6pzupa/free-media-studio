@@ -129,6 +129,9 @@ def create_server(port=8787, backend_factory=BatchBackend, keep_alive_minutes=No
             if urlsplit(self.path).path=='/chat':
                 chat=Path(__file__).with_name('chat_ui.html').read_text(encoding='utf-8').replace('__NONCE__',nonce)
                 return self.send(200,chat.encode(),'text/html; charset=utf-8')
+            if urlsplit(self.path).path=='/train':
+                train=Path(__file__).with_name('train_ui.html').read_text(encoding='utf-8').replace('__NONCE__',nonce)
+                return self.send(200,train.encode(),'text/html; charset=utf-8')
             if self.path=='/models':
                 from model_registry import model_catalog
                 return self.send(200,{'models':model_catalog()})

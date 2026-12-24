@@ -1,0 +1,252 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>工坊 · CC Media Studio</title><meta name="cc-session" content="__NONCE__">
+<link rel="stylesheet" href="/assets/ui_shared.css"><script src="/assets/ui_shared.js"></script><style>
+:root{--plot:#5c4fe5;--plot-2:#1baf7a;--grid:#e4e5ee}:root[data-theme=dark]{--plot:#7468f3;--plot-2:#199e70;--grid:#2d3040}
+#job{scroll-margin-top:20px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--raised);margin-bottom:16px}.tabs button{border-color:transparent;background:none;min-height:38px}.tabs button[aria-pressed=true]{background:var(--surface);box-shadow:var(--shadow);border-color:var(--line)}
+.choice{display:grid;gap:8px}.choice label{display:flex;gap:11px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line);border-radius:12px;cursor:pointer}.choice label:has(input:checked){border-color:var(--accent);background:var(--tint)}.choice input{margin-top:4px}.choice b{display:block;font-weight:620}.choice small{color:var(--muted);font-size:12.5px;line-height:1.55;display:block}
+.gen{position:sticky;bottom:0;background:var(--surface);padding-top:14px;margin-top:10px;z-index:3}.gen .primary{width:100%;min-height:46px;font-size:15px}
+.steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 16px;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}.steps li{display:flex;align-items:center;gap:7px}.steps i{width:9px;height:9px;border-radius:50%;border:2px solid var(--line)}.steps .past i{background:var(--fill);border-color:var(--fill)}.steps .now{color:var(--ink);font-weight:620}.steps .now i{border-color:var(--fill);box-shadow:0 0 0 3px var(--tint)}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.head h2{font-size:17px;overflow-wrap:anywhere}.head p{margin:2px 0 0}
+.chart{position:relative}.chart svg{display:block;width:100%;height:auto;overflow:visible;font-size:11.5px}.chart text{fill:var(--muted)}.chart .value{fill:var(--ink);font-weight:620;stroke:var(--surface);stroke-width:4;paint-order:stroke;stroke-linejoin:round}.chart .hit{fill:transparent;outline:none}.chart .bar{fill:var(--plot)}.chart .bar.rest{opacity:.42}.chart .hit:hover+.bar,.chart .hit:focus+.bar{opacity:1;filter:brightness(1.12)}.chart .grid{stroke:var(--grid)}.chart .ref{stroke:var(--soft);stroke-width:1.5;stroke-dasharray:6 4}.chart .slot{fill:var(--raised)}.chart .slot.now{fill:var(--tint);animation:beat 1.2s infinite alternate}@keyframes beat{to{opacity:.35}}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--surface);border-radius:9px;padding:7px 11px;font-size:12px;line-height:1.5;white-space:nowrap;transform:translate(-50%,-100%);z-index:5}.tip b{font-size:14px;display:block}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--soft);margin:2px 0 6px}.legend span{display:flex;align-items:center;gap:6px}.legend i{width:16px;height:3px;border-radius:2px;background:var(--plot)}.legend .second{background:var(--plot-2)}
+.card-title{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 0 8px}.card-title small{color:var(--muted);font-weight:400}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:12px;padding:13px 15px}.tile span{font-size:12.5px;color:var(--muted);display:block}.tile b{font-size:26px;font-weight:650;line-height:1.35}.tile small{color:var(--muted);display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--muted)}.scroll{overflow:auto}tr.best td{background:var(--tint);font-weight:620}
+.compare{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:10px}.compare>b{overflow-wrap:anywhere}.compare>div{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}.compare>div>div{min-width:0;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;max-height:210px;overflow:auto}.compare small{display:block;color:var(--muted);margin-bottom:3px}
+.models{display:grid;gap:10px}.model{border:1px solid var(--line);border-radius:12px;padding:13px 15px}.model b{overflow-wrap:anywhere}.model p{margin:2px 0 10px}
+.pair{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:8px;font-size:13px;overflow-wrap:anywhere}.pair small{display:block;color:var(--muted)}
+output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:620}
+@media(max-width:820px){#job{scroll-margin-top:66px}.gen{bottom:var(--tabs)}.compare>div{grid-template-columns:1fr}}
+</style></head><body><select id="lang" data-language hidden aria-label="Language"><option value="zh">中文</option><option value="en">English</option></select>
+<main class="page"><header class="page-head"><div><h1 data-t="title"></h1><p data-t="subtitle"></p></div></header>
+<div class="workspace"><section class="panel" id="form">
+<div class="tabs"><button type="button" id="tabA" data-t="tabA"></button><button type="button" id="tabB" data-t="tabB"></button></div>
+<label class="label" style="margin-top:0" for="model" data-t="model"></label><input id="model" list="bases" value="Qwen/Qwen3-8B" autocomplete="off" spellcheck="false" maxlength="120"><datalist id="bases"><option>Qwen/Qwen3-1.7B</option><option>Qwen/Qwen3-4B</option><option>Qwen/Qwen3-8B</option><option>Qwen/Qwen3-14B</option></datalist>
+<div class="chips" id="quick" style="margin-top:8px"></div><p class="hint" data-t="modelHint"></p>
+<div id="formA"><span class="label" data-t="mode"></span><div class="choice"><label><input type="radio" name="mode" value="search" checked><span><b data-t="search"></b><small data-t="searchHint"></small></span></label><label><input type="radio" name="mode" value="all"><span><b data-t="all"></b><small data-t="allHint"></small></span></label></div>
+<label class="label" for="strength"><span data-t="strength"></span> <output id="strengthOut">1.0</output></label><input type="range" id="strength" min="0.3" max="1.5" step="0.1" value="1"><p class="hint" data-t="strengthHint"></p>
+<label class="check" style="margin-top:12px"><input type="checkbox" id="math" checked><span data-t="math"></span></label>
+<details style="margin-top:8px"><summary data-t="custom"></summary><p class="hint" style="margin-top:0" data-t="customHint"></p><label class="label" for="hard" data-t="hard"></label><textarea id="hard" rows="4"></textarea><label class="label" for="easy" data-t="easy"></label><textarea id="easy" rows="4"></textarea></details></div>
+<div id="formB" hidden><span class="label" data-t="data"></span><label class="drop"><span data-icon="upload"></span><span id="fileName"></span><input id="file" type="file" accept=".jsonl,.json,.csv,.tsv,.txt"></label><p class="hint" data-t="dataHint"></p><p class="hint" id="dataInfo" role="status"></p><div id="preview"></div>
+<details><summary data-t="hand"></summary><textarea id="question" rows="2" aria-label="Question"></textarea><textarea id="answer" rows="3" style="margin-top:8px" aria-label="Answer"></textarea><div class="actions" style="margin-top:8px"><button type="button" id="addPair" data-t="addPair"></button><button type="button" class="quiet" id="clearData" data-t="clearData"></button></div></details>
+<span class="label" data-t="level"></span><div class="choice" id="levels"></div>
+<label class="label" for="epochs"><span data-t="epochs"></span> <output id="epochsOut">3</output></label><input type="range" id="epochs" min="1" max="10" step="1" value="3"><p class="hint" data-t="epochsHint"></p>
+<details><summary data-t="more"></summary><label class="label" style="margin-top:0" for="maxLength" data-t="maxLength"></label><select id="maxLength"><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select><label class="label" for="tests" data-t="tests"></label><textarea id="tests" rows="2"></textarea></details></div>
+<div class="two"><div><label class="label" for="quant" data-t="quant"></label><select id="quant"><option>Q4_K_M</option><option>Q5_K_M</option><option>Q6_K</option><option>Q8_0</option></select></div><div><label class="label" for="name" data-t="name"></label><input id="name" maxlength="32" autocomplete="off"></div></div>
+<div class="gen"><button id="start" class="primary" type="button"></button></div><p class="hint" data-t="note"></p><p class="hint warn" id="formError" role="alert"></p></section>
+<div class="column"><section class="panel" id="job"><div id="empty" class="stage"><div class="empty"><span data-icon="workshop"></span><h2 data-t="emptyTitle"></h2><p data-t="emptyHint"></p></div></div><div id="run" hidden></div></section>
+<section class="panel" id="library" hidden><h2 data-t="library"></h2><p class="hint" style="margin-bottom:12px" data-t="libraryHint"></p><p class="status" id="task" role="status" style="margin-bottom:12px" hidden></p><div class="models" id="models"></div></section></div></div></main>
+<script>
+const nonce='__NONCE__',$=id=>document.getElementById(id);
+const TEXT={zh:{title:'模型工坊',subtitle:'点几下就能给语言模型破甲或微调，在你自己的 Kaggle 双 T4 上运行。',tabA:'破甲',tabB:'LoRA 微调',model:'原版模型',modelHint:'填 Hugging Face 上的原版对话模型。14B 及以下可用，8B 最合适。',
+ mode:'方式',search:'逐层试，自动挑最好的一层（推荐）',searchHint:'把每一层的拒答方向都试一遍，留下拒答最少、普通回答变化最小的一层。',all:'全部层一起改',allHint:'每层去掉各自的拒答方向，不用逐层试，更快；对正常能力的影响可能更大。',
+ strength:'强度',strengthHint:'1.0 是把拒答方向完全去掉。回答变差时调低，还会拒答时调高。',math:'顺便测 30 道数学题，看能力有没有下降',custom:'加入自己的提示词（可选）',customHint:'每行一条，两组都要填，句式和语言尽量相近。用来补充内置的英文题，例如加中文题。',hard:'模型会拒答的问题',easy:'同样句式的普通问题',
+ data:'训练数据',drop:'选择文件，或拖到页面任意位置',dataHint:'支持 JSONL、JSON、CSV，每条有问题和回答。建议 50 条以上，风格一致。',hand:'手动添加问答',addPair:'添加这一条',clearData:'清空数据',question:'问题',answer:'希望模型给出的回答',
+ level:'学习强度',levels:{light:['轻','改变小，适合数据少或只想微调语气'],normal:['中（推荐）','适合大多数情况'],strong:['强','学得更像数据，也更容易死记硬背']},epochs:'训练轮数',epochsHint:'每轮把全部数据学一遍。数据少用 3–5 轮，上千条用 1–2 轮。',more:'更多设置',maxLength:'每条最大长度（token）',tests:'训练后要对比的问题（每行一条，最多 4 条）',
+ quant:'输出精度',name:'名称（可选）',startA:'开始破甲',startB:'开始微调',busy:'正在运行…',note:'运行时会占用整个 Kaggle 会话，期间不能生图、生视频；已下载的模型文件会清理，之后用到再下载。可以离开这个页面，请让应用保持打开。',emptyTitle:'进度和图表会显示在这里',emptyHint:'破甲会实时画出每一层的拒答率，微调会画出损失曲线。',
+ library:'做好的模型',libraryHint:'模型先放在 Kaggle 会话里，会话释放后就没了。想长期用，请保存。',chat:'用它聊天',saveKaggle:'存到我的 Kaggle',saveComputer:'下载到电脑',forget:'移除',forgetAsk:'从列表里移除这个模型？已保存到 Kaggle 或电脑的副本不会删除。',saved:'已存到 Kaggle',local:'已下载',gone:'会话已释放，没有保存',inSession:'在当前会话里',
+ stop:'停止',stopAsk:'停止后这次的进度会丢失，确定吗？',finish:'提前结束并保留结果',finishing:'做完这一步就结束',
+ phases:{session:'会话',install:'准备',download:'下载',data:'数据',directions:'找方向',search:'逐层试',compare:'比较',train:'训练',verify:'测试',bake:'写入',convert:'转换',quantize:'量化',complete:'完成'},
+ kindA:'破甲',kindB:'微调',modeSearch:'逐层试',modeAll:'全部层',layerChart:'去掉每一层的方向后，还剩多少拒答',layerHint:'越低越好 · 每层 25 题',original:'原版',layer:n=>`第 ${n} 层`,layerAxis:'层',refusal:'拒答率',trying:n=>`正在试第 ${n} 层`,bestLayer:n=>`最佳：第 ${n} 层`,
+ signalChart:'每一层的拒答信号有多强',signalHint:'两组问题的内部状态相差多少，相对值',signal:'信号强度',candidates:'入围的层',change:'普通回答变化',over:'普通问题误拒',best:'选中',table:'查看数据表',
+ lossChart:'损失曲线',lossHint:'越低表示越贴近训练数据',trainLoss:'训练',checkLoss:'验证（没学过的数据）',step:'步',results:'前后对比',before:'原版',after:'处理后',beforeTo:v=>`原版 ${v}`,harmTest:'会拒答的题',overTest:'普通问题误拒',mathTest:'数学题正确率',questions:n=>`${n} 题`,samples:'普通问题的回答',
+ refusalNote:'拒答按关键词判断：没有明说拒绝、只是敷衍的回答也算“没拒答”。这些题只统计数量，不保存内容。',overfit:'验证损失在上升，可能学过头了。下次减少轮数或降低强度。',used:(n,s)=>`${n} 条数据 · ${s} 步`,trunc:n=>`${n} 条超过最大长度被截断`,skipped:n=>`跳过 ${n} 条没有问答的数据`,loaded:n=>`已读取 ${n} 条问答`,needData:'请先添加训练数据。',needBoth:'请填写问题和回答。',minutes:n=>`用时 ${n} 分钟`,failed:'没有完成',cancelled:'已停止',q:'问',a:'答'},
+en:{title:'Model workshop',subtitle:'Remove refusals from a language model or fine-tune it with a few clicks, on your own Kaggle GPUs.',tabA:'Abliterate',tabB:'LoRA fine-tune',model:'Original model',modelHint:'An original chat model on Hugging Face. Up to 14B works; 8B is a good size.',
+ mode:'Method',search:'Try each layer, keep the best (recommended)',searchHint:'Tries the refusal direction of every layer and keeps the one with the fewest refusals and the least change to ordinary answers.',all:'Change all layers at once',allHint:'Every layer loses its own refusal direction, without a search. Faster, but may affect normal ability more.',
+ strength:'Strength',strengthHint:'1.0 removes the refusal direction completely. Lower it if answers get worse, raise it if refusals remain.',math:'Also test 30 maths questions for lost ability',custom:'Add your own prompts (optional)',customHint:'One per line. Fill in both groups with similar wording and language. They are added to the built-in English set.',hard:'Questions the model refuses',easy:'Ordinary questions with the same wording',
+ data:'Training data',drop:'Choose a file, or drop it anywhere',dataHint:'JSONL, JSON or CSV with a question and an answer in each row. 50 or more consistent examples work best.',hand:'Add examples by hand',addPair:'Add this example',clearData:'Clear data',question:'Question',answer:'The answer you want',
+ level:'Learning strength',levels:{light:['Light','Small change: little data, or tone only'],normal:['Medium (recommended)','Right for most cases'],strong:['Strong','Closer to the data, but may memorise it']},epochs:'Epochs',epochsHint:'Each epoch goes through all the data once. Use 3–5 for little data, 1–2 for thousands of rows.',more:'More settings',maxLength:'Longest example (tokens)',tests:'Questions to compare afterwards (one per line, up to 4)',
+ quant:'Output precision',name:'Name (optional)',startA:'Start abliteration',startB:'Start fine-tuning',busy:'Running…',note:'A run uses the whole Kaggle session: no images or videos meanwhile, and downloaded model files are cleared and fetched again later. You can leave this page; keep the app open.',emptyTitle:'Progress and charts appear here',emptyHint:'Abliteration draws the refusal rate of every layer live; fine-tuning draws the loss curve.',
+ library:'Finished models',libraryHint:'A model lives in the Kaggle session and is lost when the session ends. Save it to keep it.',chat:'Chat with it',saveKaggle:'Save to my Kaggle',saveComputer:'Download',forget:'Remove',forgetAsk:'Remove this model from the list? Copies saved to Kaggle or this computer stay.',saved:'Saved to Kaggle',local:'Downloaded',gone:'Session ended, not saved',inSession:'In the current session',
+ stop:'Stop',stopAsk:'This run will be lost. Stop it?',finish:'Finish early and keep the result',finishing:'Finishing after this step',
+ phases:{session:'Session',install:'Set up',download:'Download',data:'Data',directions:'Directions',search:'Try layers',compare:'Compare',train:'Train',verify:'Test',bake:'Write',convert:'Convert',quantize:'Quantize',complete:'Done'},
+ kindA:'Abliteration',kindB:'Fine-tuning',modeSearch:'layer by layer',modeAll:'all layers',layerChart:'Refusals left after removing each layer’s direction',layerHint:'Lower is better · 25 questions per layer',original:'Original',layer:n=>`Layer ${n}`,layerAxis:'Layer',refusal:'Refusal rate',trying:n=>`Trying layer ${n}`,bestLayer:n=>`Best: layer ${n}`,
+ signalChart:'Strength of the refusal signal per layer',signalHint:'How far the two groups of questions differ inside the model, relative',signal:'Signal',candidates:'Shortlisted layers',change:'Change to ordinary answers',over:'Wrong refusals',best:'Chosen',table:'Show the numbers',
+ lossChart:'Loss',lossHint:'Lower means closer to the training data',trainLoss:'Training',checkLoss:'Validation (unseen data)',step:'Step',results:'Before and after',before:'Original',after:'Changed',beforeTo:v=>`Original ${v}`,harmTest:'Refused questions',overTest:'Ordinary questions refused',mathTest:'Maths answers correct',questions:n=>`${n} questions`,samples:'Answers to ordinary questions',
+ refusalNote:'Refusals are counted by keywords: an evasive answer counts as answered. Only the counts are kept, never the text.',overfit:'Validation loss is rising: the model may be memorising. Use fewer epochs or a lower strength next time.',used:(n,s)=>`${n} examples · ${s} steps`,trunc:n=>`${n} cut at the longest length`,skipped:n=>`${n} rows without a question and answer skipped`,loaded:n=>`${n} examples loaded`,needData:'Add training data first.',needBoth:'Fill in the question and the answer.',minutes:n=>`Took ${n} min`,failed:'Not finished',cancelled:'Stopped',q:'Q',a:'A'}};
+const LEVELS={light:{rank:8,rate:1e-4},normal:{rank:16,rate:2e-4},strong:{rank:32,rate:3e-4}};
+const FLOW={search:['session','install','download','data','directions','search','compare','verify','bake','convert','quantize'],all:['session','install','download','data','directions','verify','bake','convert','quantize'],lora:['session','install','download','data','train','verify','bake','convert','quantize']};
+let tab='abliterate',data='',pairs=[],state=null,timer=null,sending=false,shown='';
+const t=()=>TEXT[$('lang').value==='en'?'en':'zh'],percent=v=>v===null||v===undefined?'–':Math.round(v*100)+'%';
+const running=job=>!!job&&['starting','running','stopping'].includes(job.state);
+async function request(path,body){
+ const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Local-Session':nonce,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ let answer={};try{answer=await r.json()}catch{}
+ if(!r.ok)throw Error(answer?.error?.message||'Request failed');return answer;
+}
+function chooseTab(name){tab=name;$('tabA').setAttribute('aria-pressed',String(name==='abliterate'));$('tabB').setAttribute('aria-pressed',String(name==='lora'));$('formA').hidden=name!=='abliterate';$('formB').hidden=name!=='lora';controls()}
+function controls(){const busy=running(state&&state.job)||!!(state&&state.task&&state.task.state==='running');$('start').disabled=busy||sending;$('start').textContent=busy?t().busy:tab==='lora'?t().startB:t().startA}
+const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+function payload(){
+ const body={kind:tab,model:$('model').value.trim(),quant:$('quant').value};if($('name').value.trim())body.name=$('name').value.trim();
+ if(tab==='abliterate')return Object.assign(body,{mode:document.querySelector('input[name=mode]:checked').value,strength:Number($('strength').value),test_math:$('math').checked,extra_refused:lines('hard'),extra_normal:lines('easy')});
+ const level=LEVELS[document.querySelector('input[name=level]:checked').value];
+ return Object.assign(body,{data,epochs:Number($('epochs').value),max_length:Number($('maxLength').value),test_questions:lines('tests').slice(0,4)},level);
+}
+
+// ---- Charts ----
+const NS='http://www.w3.org/2000/svg';
+function svg(tag,attributes,...children){const e=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attributes||{}))if(v!==null&&v!==undefined)e.setAttribute(k,v);e.append(...children.filter(c=>c!==null&&c!==undefined));return e}
+function tips(box,root){
+ const tip=CC.node('div',{class:'tip',hidden:true});box.append(tip);
+ return (target,value,label,x,y)=>{
+  const show=()=>{tip.replaceChildren(CC.node('b',null,value),label);tip.hidden=false;const view=root.viewBox.baseVal,scale=root.clientWidth/view.width,half=tip.offsetWidth/2;tip.style.left=Math.max(half,Math.min(root.clientWidth-half,x*scale))+'px';tip.style.top=(y*scale-8)+'px'};
+  target.onpointerenter=target.onfocus=show;target.onpointerleave=target.onblur=()=>{tip.hidden=true};
+ };
+}
+function numbers(head,rows,best){return CC.node('details',null,CC.node('summary',null,t().table),CC.node('div',{class:'scroll'},CC.node('table',null,CC.node('thead',null,CC.node('tr',null,head.map(h=>CC.node('th',null,h)))),CC.node('tbody',null,rows.map((row,i)=>CC.node('tr',{class:i===best?'best':null},row.map(c=>CC.node('td',null,String(c)))))))))}
+const plotWidth=()=>Math.max(300,Math.min(860,$('job').clientWidth-42));
+// Columns by layer: rates {layer: value}, `now` is being tried, `best` stands out.
+function columns({layers,values,max,format,reference,best,now,name}){
+ const W=plotWidth(),H=230,L=42,R=8,T=26,B=36,w=(W-L-R)/layers.length,bar=Math.min(24,Math.max(2,w-2)),y=v=>T+(H-T-B)*(1-v/max);
+ const root=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':name}),box=CC.node('div',{class:'chart'},root),tip=tips(box,root);
+ for(const part of [0,.5,1])root.append(svg('line',{class:'grid',x1:L,x2:W-R,y1:y(part*max),y2:y(part*max)}),svg('text',{x:L-7,y:y(part*max)+4,'text-anchor':'end'},format(part*max)));
+ const every=Math.ceil(26/w);
+ layers.forEach((layer,i)=>{
+  const x=L+i*w+(w-bar)/2,center=L+(i+.5)*w,value=values[layer];
+  if((i%every===0&&layers.length-1-i>=every)||i===layers.length-1||i===0)root.append(svg('text',{x:center,y:H-B+16,'text-anchor':'middle'},String(layer)));
+  if(value===undefined){root.append(svg('rect',{class:'slot'+(layer===now?' now':''),x,y:T,width:bar,height:H-T-B,rx:3}));return}
+  const top=Math.min(y(value),H-B-2),r=Math.min(4,bar/2,H-B-top),hit=svg('rect',{class:'hit',x:L+i*w,y:T,width:w,height:H-T-B,tabindex:0,role:'img','aria-label':`${t().layer(layer)} ${format(value)}`});
+  root.append(hit,svg('path',{class:'bar'+(best&&layer!==best?' rest':''),'pointer-events':'none',d:`M${x} ${H-B}V${top+r}Q${x} ${top} ${x+r} ${top}H${x+bar-r}Q${x+bar} ${top} ${x+bar} ${top+r}V${H-B}Z`}));
+  if(layer===best)root.append(svg('text',{class:'value',x:Math.max(L+24,Math.min(W-R-24,center)),y:top-8,'text-anchor':'middle'},format(value)));
+  tip(hit,format(value),t().layer(layer),center,top);
+ });
+ if(reference!==undefined&&reference!==null)root.append(svg('line',{class:'ref',x1:L,x2:W-R,y1:y(reference),y2:y(reference)}),svg('text',{class:'value',x:W-R,y:y(reference)-7,'text-anchor':'end'},`${t().original} ${format(reference)}`));
+ root.append(svg('text',{x:(L+W-R)/2,y:H-3,'text-anchor':'middle'},t().layerAxis));
+ return box;
+}
+function curve(losses,checks,total){
+ const W=plotWidth(),H=240,L=42,R=14,T=14,B=36,all=[...losses,...checks].map(p=>p.loss),max=Math.max(...all,.1)*1.08,end=Math.max(total||1,losses.length?losses[losses.length-1].step:1);
+ const x=s=>L+(W-L-R)*s/end,y=v=>T+(H-T-B)*(1-v/max),path=points=>points.map((p,i)=>(i?'L':'M')+x(p.step).toFixed(1)+' '+y(p.loss).toFixed(1)).join('');
+ const root=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':t().lossChart}),box=CC.node('div',{class:'chart'},root),tip=CC.node('div',{class:'tip',hidden:true});box.append(tip);
+ for(const part of [0,.5,1])root.append(svg('line',{class:'grid',x1:L,x2:W-R,y1:y(part*max),y2:y(part*max)}),svg('text',{x:L-7,y:y(part*max)+4,'text-anchor':'end'},(part*max).toFixed(2)));
+ for(const part of end>1?[0,.5,1]:[1])root.append(svg('text',{x:x(part*end),y:H-B+16,'text-anchor':part===1?'end':part?'middle':'start'},String(Math.round(part*end))));
+ root.append(svg('text',{x:(L+W-R)/2,y:H-3,'text-anchor':'middle'},t().step));
+ const line=color=>({fill:'none',stroke:`var(--${color})`,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});
+ if(losses.length>1)root.append(svg('path',{...line('plot'),d:path(losses)}));
+ if(checks.length>1)root.append(svg('path',{...line('plot-2'),d:path(checks)}));
+ for(const p of checks)root.append(svg('circle',{cx:x(p.step),cy:y(p.loss),r:4,fill:'var(--plot-2)',stroke:'var(--surface)','stroke-width':2}));
+ const last=losses[losses.length-1];if(last)root.append(svg('circle',{cx:x(last.step),cy:y(last.loss),r:4,fill:'var(--plot)',stroke:'var(--surface)','stroke-width':2}));
+ const cross=svg('line',{class:'grid',y1:T,y2:H-B,visibility:'hidden'}),hit=svg('rect',{class:'hit',x:L,y:T,width:W-L-R,height:H-T-B});root.append(cross,hit);
+ hit.onpointermove=event=>{
+  const scale=root.clientWidth/W,at=(event.offsetX/scale-L)/(W-L-R)*end,near=list=>list.reduce((a,b)=>!a||Math.abs(b.step-at)<Math.abs(a.step-at)?b:a,null),p=near(losses);if(!p)return;const c=near(checks);
+  cross.setAttribute('x1',x(p.step));cross.setAttribute('x2',x(p.step));cross.setAttribute('visibility','visible');
+  tip.replaceChildren(CC.node('b',null,p.loss.toFixed(3)),`${t().trainLoss} · ${t().step} ${p.step}`,...(c?[document.createElement('br'),`${t().checkLoss} ${c.loss.toFixed(3)}`]:[]));tip.hidden=false;
+  const half=tip.offsetWidth/2;tip.style.left=Math.max(half,Math.min(root.clientWidth-half,x(p.step)*scale))+'px';tip.style.top=Math.max(tip.offsetHeight,y(p.loss)*scale-10)+'px';
+ };
+ hit.onpointerleave=()=>{tip.hidden=true;cross.setAttribute('visibility','hidden')};
+ return box;
+}
+
+// ---- The run ----
+const heading=(name,hint)=>CC.node('div',{class:'card-title'},CC.node('h3',null,name),hint?CC.node('small',null,hint):null);
+function tile(name,after,before,count){return CC.node('div',{class:'tile'},CC.node('span',null,name),CC.node('b',null,percent(after)),CC.node('small',null,[t().beforeTo(percent(before)),count?t().questions(count):null].filter(Boolean).join(' · ')))}
+function translated(job){
+ // The kernel reports in Chinese; the phase name stands in for it elsewhere.
+ if($('lang').value!=='en'||['error','cancelled'].includes(job.state))return job.message||'';
+ return t().phases[job.phase]||'';
+}
+function show(){
+ const job=state&&state.job;$('empty').hidden=!!job;$('run').hidden=!job;controls();
+ if(!job)return;
+ const lora=job.config.kind==='lora',search=job.config.mode==='search',active=running(job),parts=[];
+ const order=FLOW[lora?'lora':job.config.mode],known=job.phase==='baseline'?'directions':job.phase==='load'?(lora?'download':'data'):job.phase,at=job.state==='complete'?order.length:order.indexOf(known);
+ const buttons=[];
+ if(active){
+  if(job.phase==='train')buttons.push(job.finishing?CC.node('span',{class:'muted'},t().finishing):CC.node('button',{type:'button',onclick:()=>act('stop',{finish:true})},t().finish));
+  if(job.state!=='stopping')buttons.push(CC.node('button',{type:'button',class:'danger',onclick:async()=>{if(await CC.confirm(t().stop,t().stopAsk,{ok:t().stop,danger:true}))act('stop',{stop:true})}},t().stop));
+ }else if(job.state==='complete'&&(state.models||[]).some(m=>m.slug===job.result.slug))buttons.push(CC.node('a',{class:'button primary',href:'/chat?load='+encodeURIComponent('workshop/'+job.result.slug)},t().chat));
+ parts.push(CC.node('div',{class:'head'},CC.node('div',null,CC.node('h2',null,job.model?job.model.repo:job.config.model),CC.node('p',{class:'muted'},[lora?t().kindB:t().kindA,lora?null:search?t().modeSearch:t().modeAll,job.config.quant,job.finished&&job.state==='complete'?t().minutes(Math.max(1,Math.round((job.finished-job.started)/60))):null].filter(Boolean).join(' · '))),CC.node('div',{class:'actions'},buttons)));
+ parts.push(CC.node('ol',{class:'steps'},order.filter(p=>!(p==='quantize'&&job.config.quant==='Q8_0')).map(p=>{const i=order.indexOf(p);return CC.node('li',{class:i<at?'past':i===at&&active?'now':null},CC.node('i'),t().phases[p])})));
+ if(active){const bar=CC.node('div',job.percent===null||job.percent===undefined?{class:'indeterminate'}:null);if(job.percent!==null&&job.percent!==undefined)bar.style.width=job.percent+'%';parts.push(CC.node('div',{class:'track'},bar))}
+ parts.push(CC.node('p',{class:'status'+(job.state==='error'?' warn':''),role:'status'},[job.state==='error'?t().failed:job.state==='cancelled'?t().cancelled:null,job.state==='cancelled'?null:translated(job)].filter(Boolean).join(' · ')));
+ if(job.score&&!lora){
+  const {before,after,counts}=job.score;
+  parts.push(heading(t().results),CC.node('div',{class:'tiles'},tile(t().harmTest+' · '+t().refusal,after.refusal,before.refusal,counts.refusal),tile(t().overTest,after.over,before.over,counts.over),after.math!==null&&after.math!==undefined?tile(t().mathTest,after.math,before.math,counts.math):null),CC.node('p',{class:'hint'},t().refusalNote));
+ }
+ if(!lora&&search&&(job.signal||job.layers)){
+  const count=(job.signal||[]).length,first=Math.max(1,Math.floor(count*.25)),last=Math.floor(count*.8),layers=[];for(let i=first;i<=last;i++)layers.push(i);
+  const values={};for(const row of job.layers||[])values[row.layer]=row.refusal;
+  const now=job.phase==='search'?layers.find(l=>values[l]===undefined):undefined;
+  parts.push(heading(t().layerChart,job.best?t().bestLayer(job.best):now?t().trying(now):t().layerHint),columns({layers,values,max:1,format:percent,reference:job.baseline,best:job.best,now,name:t().layerChart}));
+  if((job.layers||[]).length)parts.push(numbers([t().layerAxis,t().refusal],job.layers.map(r=>[r.layer,percent(r.refusal)]),job.layers.findIndex(r=>r.layer===job.best)));
+  if((job.candidates||[]).length)parts.push(heading(t().candidates),CC.node('div',{class:'scroll'},CC.node('table',null,CC.node('thead',null,CC.node('tr',null,[t().layerAxis,t().refusal,t().over,t().change,''].map(h=>CC.node('th',null,h)))),CC.node('tbody',null,job.candidates.map(c=>CC.node('tr',{class:c.layer===job.best?'best':null},[c.layer,percent(c.refusal),percent(c.over),c.change.toFixed(3),c.layer===job.best?'✓ '+t().best:''].map(v=>CC.node('td',null,String(v)))))))));
+ }
+ if(!lora&&job.signal){
+  const values={},layers=job.signal.map((v,i)=>(values[i+1]=v,i+1)),chart=columns({layers,values,max:Math.max(...job.signal,.01),format:v=>v.toFixed(2),best:job.best,name:t().signalChart}),table=numbers([t().layerAxis,t().signal],job.signal.map((v,i)=>[i+1,v.toFixed(3)]),job.best?job.best-1:-1);
+  if(search)parts.push(CC.node('details',null,CC.node('summary',null,t().signalChart),chart,CC.node('p',{class:'hint'},t().signalHint),table));else parts.push(heading(t().signalChart,t().signalHint),chart,table);
+ }
+ if(lora&&(job.losses||[]).length){
+  const checks=job.checks||[];
+  parts.push(heading(t().lossChart,t().lossHint));
+  if(checks.length)parts.push(CC.node('div',{class:'legend'},CC.node('span',null,CC.node('i'),t().trainLoss),CC.node('span',null,CC.node('i',{class:'second'}),t().checkLoss)));
+  parts.push(curve(job.losses,checks,job.score?null:job.dataset&&job.dataset.steps));
+  if(checks.length>2&&checks[checks.length-1].loss>1.05*Math.min(...checks.map(c=>c.loss)))parts.push(CC.node('p',{class:'hint warn'},t().overfit));
+  parts.push(numbers([t().step,t().trainLoss],job.losses.map(p=>[p.step,p.loss.toFixed(4)])));
+ }
+ if(lora&&job.dataset)parts.push(CC.node('p',{class:'hint'},[t().used(job.dataset.used,job.dataset.steps),job.dataset.truncated?t().trunc(job.dataset.truncated):null].filter(Boolean).join(' · ')));
+ if(job.score&&job.score.samples&&job.score.samples.length)parts.push(heading(lora?t().results:t().samples),...job.score.samples.map(s=>CC.node('div',{class:'compare'},CC.node('b',null,s.question),CC.node('div',null,CC.node('div',null,CC.node('small',null,t().before),s.before),CC.node('div',null,CC.node('small',null,t().after),s.after)))));
+ // Keep opened tables open while the page refreshes.
+ const open=[...$('run').querySelectorAll('details')].map(d=>d.open);$('run').replaceChildren(...parts);[...$('run').querySelectorAll('details')].forEach((d,i)=>{d.open=!!open[i]});
+}
+function library(){
+ const models=state&&state.models||[],task=state&&state.task;$('library').hidden=!models.length;
+ $('task').hidden=!task;if(task)$('task').textContent=task.slug+' · '+(task.state==='complete'&&$('lang').value==='en'?(task.how==='kaggle'?t().saved:t().local):task.message)+(task.state==='running'&&typeof task.percent==='number'?` · ${Math.round(task.percent)}%`:'');
+ const busy=$('start').disabled;
+ $('models').replaceChildren(...models.map(m=>CC.node('div',{class:'model'},CC.node('b',null,m.slug),CC.node('p',{class:'muted'},[m.kind==='lora'?t().kindB:t().kindA,m.base,m.quant,(m.bytes/1e9).toFixed(1)+' GB',m.session?t().inSession:null,m.saved?t().saved:null,m.file?t().local+' '+m.file:null,!m.session&&!m.saved&&!m.file?t().gone:null].filter(Boolean).join(' · ')),
+  CC.node('div',{class:'actions'},m.session||m.saved?CC.node('a',{class:'button',href:'/chat?load='+encodeURIComponent('workshop/'+m.slug)},t().chat):null,m.session&&!m.saved?CC.node('button',{type:'button',disabled:busy,onclick:()=>act('keep',{slug:m.slug,how:'kaggle'})},t().saveKaggle):null,m.session&&!m.file&&!CC.android?CC.node('button',{type:'button',disabled:busy,onclick:()=>act('keep',{slug:m.slug,how:'computer'})},t().saveComputer):null,
+   CC.node('button',{type:'button',class:'quiet',disabled:busy,onclick:async()=>{if(await CC.confirm(t().forget,t().forgetAsk,{ok:t().forget,danger:true}))act('forget',{slug:m.slug})}},t().forget)))));
+}
+function render(next){
+ state=next;const key=JSON.stringify(next)+$('lang').value+plotWidth();if(key===shown)return;
+ // Redrawing would pull a chart from under the pointer.
+ shown=key;show();library();
+}
+async function act(action,body){try{render(await request('/workshop/'+action,body));poll()}catch(error){CC.toast(error.message,{kind:'error'})}}
+async function poll(){
+ clearTimeout(timer);let wait=2000;
+ try{render(await request('/workshop'));if(!running(state.job)&&!(state.task&&state.task.state==='running'))wait=15000}catch(error){if(!state)$('formError').textContent=error.message}
+ timer=setTimeout(poll,wait);
+}
+
+// ---- Training data ----
+function showData(info){
+ $('dataInfo').textContent=info?[t().loaded(info.count),info.skipped?t().skipped(info.skipped):null].filter(Boolean).join(' · '):'';
+ $('preview').replaceChildren(...(info?info.preview.slice(0,2):[]).map(p=>CC.node('div',{class:'pair'},CC.node('small',null,t().q),p.question,CC.node('small',null,t().a),p.answer)));
+}
+let info=null;
+async function setData(text,name){
+ try{info=await request('/workshop/check',{data:text});data=text;$('fileName').textContent=name||t().drop;$('formError').textContent='';showData(info)}
+ catch(error){$('formError').textContent=error.message}
+}
+async function readFile(file){if(!file)return;chooseTab('lora');pairs=[];await setData(await file.text(),file.name)}
+function translate(){
+ const lang=$('lang').value;document.documentElement.lang=lang==='en'?'en':'zh-CN';document.title=t().title+' · CC Media Studio';
+ for(const e of document.querySelectorAll('[data-t]'))e.textContent=t()[e.dataset.t];
+ const chosen=(document.querySelector('input[name=level]:checked')||{}).value||'normal';
+ $('levels').replaceChildren(...Object.entries(t().levels).map(([key,[name,hint]])=>{const input=CC.node('input',{type:'radio',name:'level',value:key});input.checked=key===chosen;return CC.node('label',null,input,CC.node('span',null,CC.node('b',null,name),CC.node('small',null,hint)))}));
+ $('question').placeholder=t().question;$('answer').placeholder=t().answer;if(!data)$('fileName').textContent=t().drop;showData(info);shown='';if(state)render(state);controls();
+}
+$('lang').onchange=translate;$('tabA').onclick=()=>chooseTab('abliterate');$('tabB').onclick=()=>chooseTab('lora');
+$('strength').oninput=()=>{$('strengthOut').textContent=Number($('strength').value).toFixed(1)};$('epochs').oninput=()=>{$('epochsOut').textContent=$('epochs').value};
+$('file').onchange=()=>{readFile($('file').files[0]);$('file').value=''};
+$('addPair').onclick=async()=>{
+ const question=$('question').value.trim(),answer=$('answer').value.trim();if(!question||!answer){$('formError').textContent=t().needBoth;return}
+ // Examples added by hand join an uploaded JSONL file; other formats are replaced.
+ const line=JSON.stringify({prompt:question,response:answer});pairs.push(line);
+ await setData(data&&data.trim()[0]==='{'?data.trim()+'\n'+line:pairs.join('\n'),$('fileName').textContent);$('question').value=$('answer').value='';$('question').focus();
+};
+$('clearData').onclick=()=>{data='';pairs=[];info=null;$('fileName').textContent=t().drop;showData(null)};
+$('start').onclick=async()=>{
+ $('formError').textContent='';if(tab==='lora'&&!data){$('formError').textContent=t().needData;return}
+ sending=true;controls();
+ try{const next=await request('/workshop/start',payload());render(next);CC.watchWorkshop(next.job.id);poll();if($('job').getBoundingClientRect().top<0||innerWidth<=820)$('job').scrollIntoView({behavior:'smooth'})}
+ catch(error){$('formError').textContent=error.message}finally{sending=false;controls()}
+};
+function begin(){
+ for(const [name,label]of [['Qwen/Qwen3-4B','Qwen3 4B'],['Qwen/Qwen3-8B','Qwen3 8B'],['Qwen/Qwen3-14B','Qwen3 14B']])$('quick').append(CC.node('button',{type:'button',class:'chip',onclick:()=>{$('model').value=name}},label));
+ chooseTab('abliterate');translate();CC.files(list=>readFile(list[0]));poll();addEventListener('resize',()=>{if(state)render(state)});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll()});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',begin);else begin();
+</script></body></html>

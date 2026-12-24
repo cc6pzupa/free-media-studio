@@ -67,10 +67,11 @@ def create_worker_server(core, token, port=0):
         def do_GET(self):
             if not self.authorized():return
             try:
-                if self.path=='/health':return self.send(200,{'app':'qwen-studio-worker','version':VERSION,'protocol':1,'model_selection':True,'dual_cfg':True,'video':True,'editing':True,'cancel':True,'video_options':True,'llm':True,'accounts':True})
+                if self.path=='/health':return self.send(200,{'app':'qwen-studio-worker','version':VERSION,'protocol':1,'model_selection':True,'dual_cfg':True,'video':True,'editing':True,'cancel':True,'video_options':True,'llm':True,'workshop':True,'accounts':True})
                 if self.path=='/quota':return self.send(200,core.quota())
                 if self.path=='/status':return self.send(200,core.status())
                 if self.path=='/llm/status':return self.send(200,core.llm_status())
+                if self.path=='/workshop':return self.send(200,core.workshop.status())
                 if self.path=='/accounts':return self.send(200,core.accounts())
                 if urlsplit(self.path).path=='/history':
                     q=parse_qs(urlsplit(self.path).query)
@@ -111,7 +112,7 @@ def create_worker_server(core, token, port=0):
             try:
                 length=int(self.headers.get('Content-Length','0'))
                 # Job submissions may carry a reference image and mask.
-                limit=MAX_REQUEST_BYTES if self.path in ('/jobs','/video/jobs','/llm/chat') else 65536
+                limit=MAX_REQUEST_BYTES if self.path in ('/jobs','/video/jobs','/llm/chat','/workshop/start') else 65536
                 if not 0<length<=limit:raise ValueError('请求过大或为空。')
                 body=json.loads(self.rfile.read(length))
                 if not isinstance(body,dict):raise ValueError('请求必须为 JSON 对象。')
@@ -150,6 +151,10 @@ def create_worker_server(core, token, port=0):
                     try:return self.send(200,core.llm_stop())
                     except ValueError:raise
                     except Exception:return self.send(502,{'error':'没能停止生成，请检查与 Kaggle 的连接。'})
+                if self.path=='/workshop/start':return self.send(202,core.workshop_start(body))
+                if self.path=='/workshop/stop':return self.send(200,core.workshop.stop(body.get('finish') is True))
+                if self.path=='/workshop/keep':return self.send(200,core.workshop_keep(body.get('slug'),body.get('how')))
+                if self.path=='/workshop/forget':return self.send(200,core.workshop.forget(body.get('slug')))
                 if self.path=='/shutdown':
                     with core.lock:
                         if core.store.pending():return self.send(409,{'error':'队列仍有任务，完成后再停止后台。'})

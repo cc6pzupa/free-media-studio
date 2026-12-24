@@ -4,6 +4,8 @@ GET  /assets/<name>       styles and scripts used by every page
 GET  /activity            the running job, for the progress pill on every page
 GET  /chats, /chats/<id>  saved conversations
 POST /chats, /chats/<id>/delete
+GET  /workshop            the model workshop's job and finished models
+POST /workshop/<action>   start, stop, keep, forget; check looks at training data
 POST /files/extract       text of an attached document (raw body, X-File-Name)
 """
 import json
@@ -21,7 +23,7 @@ FINISHED = ('complete', 'error', 'cancelled', 'interrupted')
 
 def activity(watch=()):
     """What is running now, and how the watched jobs ended. Never starts the worker."""
-    result = {'pending': 0, 'active': None, 'watched': {}, 'llm_busy': False}
+    result = {'pending': 0, 'active': None, 'watched': {}, 'llm_busy': False, 'workshop': None}
     client = StudioClient(autostart=False, allow_job_inheritance=True)
     try:
         status = client.status()
@@ -39,11 +41,32 @@ def activity(watch=()):
                 if error.status_code == 404:
                     result['watched'][job_id] = {'state': 'missing', 'media_type': None}
         result['llm_busy'] = bool(client.llm_status().get('busy'))
+        job = client.workshop()['job']
+        if job:
+            result['workshop'] = {key: job.get(key) for key in ('id', 'state', 'message', 'percent')}
+            result['workshop']['kind'] = job['config']['kind']
     except (RuntimeError, ValueError, KeyError):
         pass  # no worker yet, or it is restarting: nothing to show
     finally:
         client.close()
     return result
+
+
+def _workshop(handler, ui_ok, call):
+    if not ui_ok():
+        return handler.send(401, {'error': {'message': '访问密钥无效'}})
+    client = StudioClient(allow_job_inheritance=True)
+    try:
+        handler.send(200, call(client))
+    except StudioHTTPError as error:
+        handler.send(error.status_code, {'error': {'message': str(error)}})
+    except RuntimeError as error:
+        handler.send(503, {'error': {'message': str(error)}})
+    except (ValueError, TypeError) as error:
+        plain = isinstance(error, ValueError) and not isinstance(error, (json.JSONDecodeError, UnicodeError))
+        handler.send(400, {'error': {'message': str(error) if plain else '请求格式有误。'}})
+    finally:
+        client.close()
 
 
 def handle_get(handler, path, ui_ok):
@@ -54,6 +77,9 @@ def handle_get(handler, path, ui_ok):
             handler.send(404, {'error': {'message': '地址不存在'}})
         else:
             handler.send(200, Path(__file__).with_name(name).read_bytes(), ASSETS[name])
+        return True
+    if path == '/workshop':
+        _workshop(handler, ui_ok, lambda client: client.workshop())
         return True
     if path != '/activity' and path != '/chats' and not path.startswith('/chats/'):
         return False
@@ -87,6 +113,18 @@ def _body(handler, limit):
 
 
 def handle_post(handler, path, ui_ok):
+    action = re.fullmatch(r'/workshop/(check|start|stop|keep|forget)', path)
+    if action:
+        def call(client):
+            body = json.loads(_body(handler, MAX_REQUEST_BYTES))
+            if not isinstance(body, dict):
+                raise ValueError('请求必须为 JSON 对象。')
+            if action.group(1) == 'check':
+                import workshop
+                return workshop.dataset_summary(body.get('data'))
+            return client.workshop(action.group(1), body)
+        _workshop(handler, ui_ok, call)
+        return True
     delete = re.fullmatch(r'/chats/([a-f0-9]{32})/delete', path)
     if path not in ('/chats', '/files/extract') and not delete:
         return False

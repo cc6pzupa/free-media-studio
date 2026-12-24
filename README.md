@@ -25,6 +25,8 @@
 
 **语言模型、多账号与本机 AI 工具（预览）**：在 Kaggle 上运行大模型，自动从 Hugging Face 选择最合适的量化版本；聊天页可传 PDF、Word、Excel、PPT、代码等文件，自动保存多个对话；提供 OpenAI 兼容接口；保存多个账号并切换（不中断会话）；一键接入本机的 OpenCode、Aider、Continue 等工具。[说明](docs/llm.md)
 
+**模型工坊（预览）**：点选操作给语言模型破甲（逐层试或全部层，实时画出每层拒答率）或做 LoRA 微调，结果直接用来聊天，可存到自己的 Kaggle 或下载。[说明](docs/workshop.md)
+
 **安卓（预览）**：Android 10+ 64 位手机可安装 APK，界面与桌面版相同，生成仍在 Kaggle 上进行。[安卓说明](docs/android.md)
 
 ## 源码安装与启动

@@ -24,6 +24,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = '/kaggle/temp/cc-llm'
+WORKSHOP = '/kaggle/temp/cc-workshop/models'
 HOST = '127.0.0.1:11434'
 BASE = 'http://' + HOST
 # Above 128K the KV cache is stored in 8 bits: half the memory, nearly the same output.
@@ -163,6 +164,10 @@ class LlmRuntime:
             raise
         os.replace(partial, os.path.join(blobs, 'sha256-' + digest))
         self._emit('loading', message='正在导入模型。')
+        self._import(alias, digest, context)
+
+    def _import(self, alias, digest, context):
+        """Create an Ollama model from a GGUF blob."""
         try:
             with _request('/api/create', {'model': alias, 'files': {'model.gguf': 'sha256:' + digest},
                                           'parameters': {'num_ctx': context}, 'stream': False}, timeout=3600):
@@ -175,6 +180,8 @@ class LlmRuntime:
 
         choice: {'repo':..., 'first':...} picks one of the listed alternatives instead.
         """
+        if name.startswith('workshop/'):
+            return self.prepare_local(name, context)
         import llm_select
         select = select or llm_select
         hw = hardware()
@@ -217,22 +224,61 @@ class LlmRuntime:
                 self.create(alias, tag, context)
             else:
                 self.fetch(alias, best['repo'], files, context)
-            self._emit('loading', message='正在加载模型到显存。')
-            # Load through the endpoint chat uses, and decode a few dozen tokens: on Kaggle
-            # the first full reply after loading ran at 10 tok/s and the next at 58 tok/s
-            # (Qwen3-30B-A3B), so the one-time GPU setup is paid here, not by the user.
-            try:
-                with _request('/v1/chat/completions', {'model': alias, 'max_tokens': 64,
-                                                       'messages': [{'role': 'user', 'content': 'Count from one to twenty in words.'}]}, timeout=1800):
-                    pass
-            except urllib.error.HTTPError as error:
-                raise RuntimeError('Ollama could not load the model: ' + error.read().decode(errors='replace')[:600]) from None
+            self._warm(alias)
             self.model = alias
         placement = self.placement(alias)
         self.info = {'name': name, 'tag': tag, 'repo': best['repo'], 'quant': best['quant'], 'file': best['first'],
                      'bytes': best['bytes'], 'placement': best['placement'], 'estimated_tok_per_s': best['tok_per_s'],
                      'context': context, 'hardware': hw, 'loaded': placement,
                      'alternatives': [{k: o.get(k) for k in ('repo', 'first', 'quant', 'bytes', 'placement', 'tok_per_s')} for o in options[:16]]}
+        print('CC_LLM_READY:' + json.dumps(self.info), flush=True)
+        return self.info
+
+    def _warm(self, alias):
+        self._emit('loading', message='正在加载模型到显存。')
+        # Load through the endpoint chat uses, and decode a few dozen tokens: on Kaggle
+        # the first full reply after loading ran at 10 tok/s and the next at 58 tok/s
+        # (Qwen3-30B-A3B), so the one-time GPU setup is paid here, not by the user.
+        try:
+            with _request('/v1/chat/completions', {'model': alias, 'max_tokens': 64,
+                                                   'messages': [{'role': 'user', 'content': 'Count from one to twenty in words.'}]}, timeout=1800):
+                pass
+        except urllib.error.HTTPError as error:
+            raise RuntimeError('Ollama could not load the model: ' + error.read().decode(errors='replace')[:600]) from None
+
+    def prepare_local(self, name, context):
+        """Load a model made by the workshop; its file is already in this session."""
+        import llm_select
+        path = os.path.join(WORKSHOP, name.split('/', 1)[1] + '.gguf')
+        if not os.path.exists(path):
+            raise ValueError('工坊模型 %s 不在当前会话里。没有保存的模型会随会话释放，需要重新制作。' % name.split('/', 1)[1])
+        with open(path[:-5] + '.json', encoding='utf-8') as handle:
+            info = json.load(handle)
+        longest = info['config'].get('max_position_embeddings')
+        if longest and context > longest:
+            context = longest
+        hw = hardware()
+        where = llm_select.plan(info['bytes'], hw, llm_select.kv_bytes_per_token(info['config']), context)
+        if not where:
+            raise ValueError('这个会话的显存和内存放不下 %d 的上下文，请调小。' % context)
+        alias = 'cc-' + hashlib.sha256(('%s|%s|%d' % (name, os.path.getmtime(path), context)).encode()).hexdigest()[:12]
+        self.install()
+        self.serve(context)
+        if self.model != alias:
+            self._emit('loading', message='正在导入模型。')
+            with open(path, 'rb') as handle:
+                digest = hashlib.file_digest(handle, 'sha256').hexdigest()
+            blobs = os.path.join(ROOT, 'models', 'blobs')
+            os.makedirs(blobs, exist_ok=True)
+            blob = os.path.join(blobs, 'sha256-' + digest)
+            if not os.path.exists(blob):
+                os.link(path, blob)  # the same file: no second copy on disk
+            self._import(alias, digest, context)
+            self._warm(alias)
+            self.model = alias
+        self.info = {'name': name, 'tag': name, 'repo': name, 'quant': info['quant'], 'file': os.path.basename(path), 'bytes': info['bytes'],
+                     'placement': where['placement'], 'estimated_tok_per_s': where['tok_per_s'], 'context': context, 'hardware': hw,
+                     'loaded': self.placement(alias), 'alternatives': []}
         print('CC_LLM_READY:' + json.dumps(self.info), flush=True)
         return self.info
 

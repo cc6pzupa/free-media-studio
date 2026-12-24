@@ -39,7 +39,7 @@ class AccountBackend:
         self.http.headers.update({'Content-Type':'application/json','User-Agent':'qwen-image-studio/1'})
         directory=Path(cache_dir) if cache_dir else Path(os.environ.get('EASY_CONFIG_PATH',str(Path.home()/'.kaggle-qwen-client/settings.json'))).parent/'sessions'
         self.cache_file=directory/(user+'-'+notebook_slug+'.json')
-        self.backend=None;self.video_backend=None;self.llm_backend=None;self.llm_stops=0;self.lock=threading.Lock()
+        self.backend=None;self.video_backend=None;self.llm_backend=None;self.workshop=None;self.llm_stops=0;self.lock=threading.Lock()
         # A CPU-only session (no GPU quota) for language models, in its own notebook.
         self.cpu=None;self.llm_target='gpu'
 
@@ -248,6 +248,7 @@ class AccountBackend:
         notify=progress or (lambda event:None)
         with self.lock:
             started=time.monotonic()
+            if name.startswith('workshop/'):self._fetch_saved(name[9:],notify)
             info=self._llm(notify).prepare(name,context,choice,notify)
             self.llm_target='gpu'
             return dict(info,request_seconds=round(time.monotonic()-started,2),target=self.machine)
@@ -275,6 +276,65 @@ class AccountBackend:
         backend=self.llm_backend
         return dict(backend.info,target=self.machine) if backend is not None and backend.info else None
 
+    # ---- Model workshop: abliteration and fine-tuning ----
+    def _workshop(self,notify):
+        from workshop import WorkshopSession
+        for name in ('backend','video_backend','llm_backend'):
+            open_backend=getattr(self,name)
+            if open_backend is not None:open_backend.close();setattr(self,name,None)
+        if self.workshop is None or self.workshop.session.transport is None:
+            if self.workshop is not None:self.workshop.close()
+            self.workshop=WorkshopSession(self._ensure_session(notify))
+        return self.workshop
+
+    def _running_workshop(self):
+        """The workshop of the session that is running; never asks Kaggle for a new one."""
+        from workshop import SessionEnded
+        if self.workshop is None or self.workshop.session.transport is None:
+            url=self._read().get('jupyter_url','')
+            if not url or not self._valid_connection(url):raise SessionEnded()
+            if requests.get(url.rstrip('/')+'/api/kernels',timeout=(10,20)).status_code in (403,404,410):raise SessionEnded()
+        return self._workshop(lambda event:None)
+
+    def _saved_handle(self,slug):
+        return self.user+'/cc-model-'+slug
+
+    def workshop_start(self,job,config,rows,progress=None):
+        with self.lock:return self._workshop(progress or (lambda event:None)).start(job,config,rows)
+
+    def workshop_call(self,function,*args):
+        """poll, finish or stop the job. Never starts a new Kaggle session for it."""
+        with self.lock:
+            try:return self._running_workshop().call(function,*args)
+            except Exception:
+                # Connect again on the next call.
+                if self.workshop is not None:
+                    try:self.workshop.close()
+                    except Exception:pass
+                    self.workshop=None
+                raise
+
+    def workshop_save(self,slug,progress=None):
+        with self.lock:
+            return self._running_workshop().call('save',slug,self._saved_handle(slug),self.token,timeout=7200,progress=progress)
+
+    def workshop_read(self,slug,offset,size):
+        """A piece of a finished model's file, through the notebook server."""
+        with self.lock:
+            session=self._running_workshop()
+            name=session.call('expose',slug,offset,size)
+            try:
+                transport=session.session.transport
+                response=transport.http.get(transport.base+'/files/'+name,timeout=(20,300))
+                if not response.ok or not response.content:raise RuntimeError('从 Kaggle 下载失败，请重试。')
+                return response.content
+            finally:session.call('unexpose')
+
+    def _fetch_saved(self,slug,notify):
+        """Bring a workshop model saved earlier into this session, if it is not there."""
+        self._workshop(notify).call('fetch',slug,self._saved_handle(slug),self.token,timeout=7200,progress=notify)
+        self.workshop.close();self.workshop=None
+
     def quota(self):
         from usage_stats import normalize_quota
         return normalize_quota(self._call('kernels.KernelsApiService','GetAcceleratorQuotaStatistics',{},timeout=(3,8)))
@@ -300,6 +360,7 @@ class AccountBackend:
             if self.backend:self.backend.close();self.backend=None
             if self.video_backend:self.video_backend.close();self.video_backend=None
             if self.llm_backend:self.llm_backend.close();self.llm_backend=None
+            if self.workshop:self.workshop.close();self.workshop=None
             self._save({})
 
     def close(self):
@@ -307,5 +368,6 @@ class AccountBackend:
             if self.backend:self.backend.close()
             if self.video_backend:self.video_backend.close()
             if self.llm_backend:self.llm_backend.close()
+            if self.workshop:self.workshop.close()
             if self.cpu is not None:self.cpu.close()
             self.http.close()

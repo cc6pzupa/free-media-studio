@@ -53,7 +53,7 @@ class StudioClient:
         self.allow_job_inheritance=allow_job_inheritance
         self.http=requests.Session()
         self.http.trust_env=False  # Never send the local bearer token through a proxy.
-        self.url=None;self.token=None;self.model_selection_supported=False;self.acceleration_supported=False;self.video_supported=False;self.editing_supported=False;self.cancel_supported=False;self.video_options_supported=False;self.llm_supported=False;self.accounts_supported=False
+        self.url=None;self.token=None;self.model_selection_supported=False;self.acceleration_supported=False;self.video_supported=False;self.editing_supported=False;self.cancel_supported=False;self.video_options_supported=False;self.llm_supported=False;self.accounts_supported=False;self.workshop_supported=False
         self.connect_lock=threading.Lock()
 
     def _read_connection(self):
@@ -81,6 +81,7 @@ class StudioClient:
                 self.video_options_supported=result.get('video_options') is True
                 self.llm_supported=result.get('llm') is True
                 self.accounts_supported=result.get('accounts') is True
+                self.workshop_supported=result.get('workshop') is True
                 return True
         except (requests.RequestException,ValueError):pass
         return False
@@ -123,7 +124,7 @@ class StudioClient:
             try:
                 # Uploads of reference images need longer than a status read.
                 response=self.http.request(method,self.url+path,json=body,
-                    headers={'Authorization':'Bearer '+self.token},timeout=(2,60 if path in ('/jobs','/video/jobs') else 15))
+                    headers={'Authorization':'Bearer '+self.token},timeout=(2,60 if path in ('/jobs','/video/jobs','/workshop/start') else 15))
             except requests.RequestException:
                 if attempt==0 and self.autostart:
                     self.ensure(force=True);continue
@@ -187,6 +188,13 @@ class StudioClient:
         self.ensure()
         if not self.accounts_supported:raise RuntimeError('请重启本机后台以启用多账号。 / Restart the local worker to enable accounts.')
         return self._request('POST','/accounts/'+action,{'user':user})
+
+    def workshop(self,action=None,body=None):
+        """Status of the model workshop, or start, stop, keep or forget."""
+        if action not in (None,'start','stop','keep','forget'):raise ValueError('Unknown workshop action')
+        self.ensure()
+        if not self.workshop_supported:raise RuntimeError('请重启本机后台以启用模型工坊。 / Restart the local worker to enable the workshop.')
+        return self._request('POST','/workshop/'+action,body or {'ok':True}) if action else self._request('GET','/workshop')
 
     def llm_status(self):
         self.ensure()

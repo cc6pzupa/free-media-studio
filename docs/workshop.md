@@ -42,7 +42,7 @@
 
 逐层试了第 7–22 层：第 7–10 层几乎没有效果，第 13–19 层把 25 题的拒答降到 0–8%，自动选中第 14 层。换成没见过的题：拒答 87% → 5%，普通问题误拒 0% → 0%，数学 30 题 67% → 77%（题少，属于正常波动）。全部层一起改：拒答 87% → 7%，误拒 0%，数学 67% → 57%。小模型的数字不代表大模型。
 
-LoRA：60 条数据（30 条不同的问答）、4 轮、60 步，训练约 2.5 分钟，连下载和转换约 5 分钟；微调后的模型在聊天页按数据里的身份和语气回答。
+LoRA：60 条数据（30 条不同的问答）、4 轮、60 步，训练约 2.5 分钟，连下载和转换约 6 分钟；微调后的模型在聊天页按数据里的身份和语气回答。
 
 ## English
 
@@ -56,4 +56,4 @@ Use an original chat model from Hugging Face, up to 33 GB of weights (about 14�
 
 A run uses the whole session and clears downloaded model files there. Keep the app open; after a short disconnection or a restart the progress continues. Respect the original model's license and local law; an abliterated model no longer refuses, and you are responsible for how it is used.
 
-Measured on 2026-12-24 (dual T4, Qwen3-1.7B, Q4_K_M, layer by layer): layer 14 was chosen; on unseen questions refusals went from 87% to 5%, refused ordinary questions stayed at 0%, and 30 maths questions went from 67% to 77% correct (few questions, normal variation). Changing all layers: refusals 87% to 7%, ordinary refusals 0%, maths 67% to 57%. LoRA with 60 examples and 60 steps trained in about 2.5 minutes, about 5 minutes including download and conversion. A small model does not predict a large one.
+Measured on 2026-12-24 (dual T4, Qwen3-1.7B, Q4_K_M, layer by layer): layer 14 was chosen; on unseen questions refusals went from 87% to 5%, refused ordinary questions stayed at 0%, and 30 maths questions went from 67% to 77% correct (few questions, normal variation). Changing all layers: refusals 87% to 7%, ordinary refusals 0%, maths 67% to 57%. LoRA with 60 examples and 60 steps trained in about 2.5 minutes, about 6 minutes including download and conversion. A small model does not predict a large one.

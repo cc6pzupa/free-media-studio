@@ -185,6 +185,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Smoke test on an emulator
+        # Normally about 3 minutes; the emulator sometimes hangs for good.
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

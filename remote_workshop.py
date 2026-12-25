@@ -22,6 +22,7 @@ import csv
 import gc
 import glob
 import io
+import http.client
 import json
 import math
 import os
@@ -284,33 +285,51 @@ class Job:
         self.read_limits()
 
     def fetch_files(self, files):
-        total, before, shown = sum(f['bytes'] for f in files), 0, 0
-        for item in files:
-            path, failures = os.path.join(self.source, os.path.basename(item['name'])), 0
-            open(path, 'wb').close()
-            while os.path.getsize(path) < item['bytes']:
-                done = os.path.getsize(path)
+        """Several pieces at a time: one connection to the storage is slow, and the GPUs wait."""
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        total, size, lock, have = sum(f['bytes'] for f in files), 64 * 1024 * 1024, threading.Lock(), [0]
+        failed = threading.Event()
+
+        def piece(item, path, start, end):
+            done, failures = start, 0
+            while done < end and not failed.is_set():
+                before = done
                 try:
-                    request = urllib.request.Request(item['url'], headers={'Range': 'bytes=%d-' % done} if done else {})
-                    with urllib.request.urlopen(request, timeout=60) as response, open(path, 'ab' if done and response.status == 206 else 'wb') as out:
-                        while True:
-                            piece = response.read(8 * 1024 * 1024)
-                            if not piece:
+                    request = urllib.request.Request(item['url'], headers={'Range': 'bytes=%d-%d' % (done, end - 1)})
+                    with urllib.request.urlopen(request, timeout=60) as response, open(path, 'r+b') as out:
+                        if response.status != 206 and done:
+                            raise OSError('no ranges')
+                        out.seek(done)
+                        while done < end and not failed.is_set():
+                            data = response.read(min(1024 * 1024, end - done))
+                            if not data:
                                 break
-                            out.write(piece)
-                            if time.time() - shown > 2:
-                                shown, have = time.time(), before + out.tell()
-                                self.phase('download', '正在取回你的模型 %.1f / %.1f GB' % (have / 1e9, total / 1e9), round(100 * have / total, 1))
-                except OSError as error:
+                            out.write(data)
+                            done += len(data)
+                            with lock:
+                                have[0] += len(data)
+                except (OSError, http.client.HTTPException) as error:
                     print('download interrupted:', type(error).__name__, flush=True)
-                if os.path.getsize(path) <= done:
+                if done == before:
                     failures += 1
                     if failures > 5:
+                        failed.set()
                         raise UserError('从你的 Kaggle 取回模型失败，请重新开始（不需要再上传）。')
                     time.sleep(3 * failures)
-            if os.path.getsize(path) != item['bytes']:
-                raise UserError('取回的 %s 不完整，请重新开始（不需要再上传）。' % item['name'])
-            before += item['bytes']
+
+        with ThreadPoolExecutor(12) as pool:
+            tasks = []
+            for item in files:
+                path = os.path.join(self.source, os.path.basename(item['name']))
+                with open(path, 'wb') as out:
+                    out.truncate(item['bytes'])
+                tasks += [pool.submit(piece, item, path, start, min(start + size, item['bytes'])) for start in range(0, item['bytes'], size)]
+            while not all(task.done() for task in tasks):
+                self.phase('download', '正在取回你的模型 %.1f / %.1f GB' % (have[0] / 1e9, total / 1e9), round(100 * have[0] / total, 1))
+                time.sleep(1 if total > 1e8 else .01)
+            for task in tasks:
+                task.result()
 
     def room(self, times):
         if shutil.disk_usage(WORK).free < times * self.bytes:

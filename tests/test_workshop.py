@@ -526,8 +526,8 @@ class Storage(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         data = self.server.files[self.path[1:]]
-        start = int((self.headers.get('Range') or 'bytes=0-').split('=')[1].split('-')[0])
-        self.answer(206 if start else 200, {}, data[start:start + 7])  # always ends early
+        start, end = map(int, self.headers['Range'].split('=')[1].split('-'))
+        self.answer(206, {}, data[start:min(end + 1, start + 7)])  # always ends early
 
 
 class UploadTests(unittest.TestCase):
@@ -602,11 +602,13 @@ class UploadTests(unittest.TestCase):
             self.upload()
 
     def test_the_session_fetches_the_files(self):
-        self.server.files['model.safetensors'] = bytes(range(50))
+        self.server.files.update({'model.safetensors': bytes(range(50)), 'config.json': b'{}'})
         job = remote_workshop.Job.__new__(remote_workshop.Job)
         job.source, job.phase = str(self.root / 'source'), lambda *args: None
         (self.root / 'source').mkdir()
-        job.fetch_files([{'name': 'model.safetensors', 'bytes': 50, 'url': self.base + 'model.safetensors'}])
+        with mock.patch('remote_workshop.time.sleep'):
+            job.fetch_files([{'name': name, 'bytes': len(self.server.files[name]), 'url': self.base + name} for name in self.server.files])
+        self.assertEqual((self.root / 'source' / 'config.json').read_bytes(), b'{}')
         self.assertEqual((self.root / 'source' / 'model.safetensors').read_bytes(), bytes(range(50)))
 
     def test_a_run_uploads_first_and_sends_no_path(self):

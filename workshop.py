@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from local_workshop import LocalRunner, Stopped, folder_info
+from model_search import MAX_WEIGHT_BYTES
 
 ROOT = '/kaggle/temp/cc-workshop'
 WORKSHOP_FILES = ('remote_workshop.py', 'kernel_workshop.py')
@@ -171,12 +172,12 @@ def validate(body):
         raise ValueError('运行位置无效。')
     if where == 'local' and body['kind'] != 'abliterate':
         raise ValueError('在这台电脑上目前只能破甲，微调请用 Kaggle。')
-    if body.get('path') and where != 'local':
-        raise ValueError('这台电脑上的模型只能在这台电脑上处理。')
     folder = None
     if body.get('path'):
         folder = folder_info(body['path'])
         model = folder['name']
+        if where == 'kaggle' and folder['bytes'] > MAX_WEIGHT_BYTES:
+            raise ValueError('这个模型有 %.0f GB，Kaggle 会话的磁盘最多处理 33 GB（约 14–16B）。' % (folder['bytes'] / 1e9))
     else:
         model = validate_name(body.get('model'))
     if not folder and ':' in model or model.startswith('workshop/'):
@@ -189,7 +190,7 @@ def validate(body):
     kind = body['kind']
     config = {'kind': kind, 'model': model, 'quant': quant, 'where': where}
     if folder:
-        config.update(path=folder['path'], half=folder['half'])
+        config.update(path=folder['path'], half=folder['half'], folder=True)
     suffix = '-abliterated' if kind == 'abliterate' else '-lora'
     name = body.get('name') or model.split('/')[-1] + suffix
     if not isinstance(name, str):
@@ -357,6 +358,11 @@ class Workshop:
         return bool(self.state and self.state.get('where') == 'local')
 
     @property
+    def uploading(self):
+        """A model is on its way to Kaggle: a session that runs meanwhile would only cost quota."""
+        return bool(self.busy and self.state['state'] == 'starting' and self.state.get('phase') == 'upload')
+
+    @property
     def on_session(self):
         """The Kaggle session belongs to the workshop now."""
         return self.busy and not (self.on_computer and self.state['state'] in RUNNING)
@@ -399,7 +405,8 @@ class Workshop:
                 config['slug'] = base[:29].strip('-') + '-%d' % n
                 n += 1
             config['started'] = time.time()
-            self.state = {'id': secrets.token_hex(16), 'where': config['where'], 'account': None if local else account, 'state': 'starting', 'phase': 'session', 'message': '正在准备运行环境' if local else '正在准备 Kaggle 会话', 'percent': None,
+            self.state = {'id': secrets.token_hex(16), 'where': config['where'], 'account': None if local else account, 'state': 'starting', 'phase': 'upload' if config.get('path') and not local else 'session',
+                          'message': '正在准备运行环境' if local else '正在检查模型' if config.get('path') else '正在准备 Kaggle 会话', 'percent': None,
                           'started': config['started'], 'offset': 0, 'rows': len(rows) if rows else None,
                           'config': {k: v for k, v in config.items() if k not in ('extra_refused', 'extra_normal', 'started', 'path', 'half')}}
             self._save()
@@ -412,7 +419,7 @@ class Workshop:
             if not self.state or self.state['state'] not in RUNNING or self.thread and self.thread.is_alive() or self.state.get('account') != account:
                 return
             if self.state['state'] == 'starting':
-                self.state.update(state='error', message='启动时应用被关闭，请重新开始。', finished=time.time())
+                self.state.update(state='error', message='上传时应用被关闭。重新开始会接着传，已传的部分不会丢。' if self.state.get('phase') == 'upload' else '启动时应用被关闭，请重新开始。', finished=time.time())
                 self._save()
                 return
             self._launch(None, None)
@@ -449,13 +456,19 @@ class Workshop:
     def _notify(self, event):
         with self.lock:
             if self.state['state'] == 'starting':
-                fold(self.state, {'type': 'progress', 'phase': 'session', 'message': event.get('message'), 'percent': event.get('percent')})
+                fold(self.state, {'type': 'progress', 'phase': 'upload' if event.get('phase') == 'upload' else 'session', 'message': event.get('message'), 'percent': event.get('percent')})
 
     def _run(self, config, rows):
         local, job = self.on_computer, self.state['id']
         backend = self.local if local else self.core.backend
         try:
             if config is not None:
+                if config.get('path') and not local:
+                    slug, files = backend.workshop_upload(config['path'], config['model'], self.path.with_name('uploads.json'), self.stop_requested, self._notify)
+                    config = {k: v for k, v in config.items() if k != 'path'}
+                    config['files'] = backend.workshop_links(slug, files, self.stop_requested)
+                    if self.stop_requested.is_set():
+                        raise Stopped
                 backend.workshop_start(job, config, rows, self._notify)
                 with self.lock:
                     if self.state['state'] == 'starting':

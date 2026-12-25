@@ -1,5 +1,6 @@
 """Model workshop: settings, training data, the job's life on both sides."""
 import ast
+import http.server
 import json
 import sys
 import tempfile
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import kaggle_upload
 import kernel_workshop
 import local_workshop
 import model_search
@@ -429,7 +431,10 @@ class ComputerTests(unittest.TestCase):
         path = str(model_folder(self.folder / 'My Model'))
         config, _ = workshop.validate({'kind': 'abliterate', 'where': 'local', 'path': path})
         self.assertEqual((config['model'], config['slug'], config['half']), ('My Model', 'my-model-abliterated', 24))
-        for body in ({'kind': 'lora', 'where': 'local', 'model': 'a/b'}, {'kind': 'abliterate', 'path': path}, {'kind': 'abliterate', 'where': 'moon', 'model': 'a/b'}):
+        self.assertEqual(workshop.validate({'kind': 'abliterate', 'path': path})[0]['where'], 'kaggle')
+        with mock.patch('workshop.MAX_WEIGHT_BYTES', 10), self.assertRaisesRegex(ValueError, '33 GB'):
+            workshop.validate({'kind': 'abliterate', 'path': path})
+        for body in ({'kind': 'lora', 'where': 'local', 'model': 'a/b'}, {'kind': 'abliterate', 'where': 'moon', 'model': 'a/b'}):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 workshop.validate(body)
 
@@ -491,6 +496,127 @@ class ComputerTests(unittest.TestCase):
         threading.Thread(target=space.local.process.wait, daemon=True).start()  # the old app is gone, so nobody holds its child
         again.stop()
         wait(lambda: again.state['state'] == 'cancelled', 15)
+
+
+class Storage(http.server.BaseHTTPRequestHandler):
+    """Google's resumable upload and Kaggle's files, failing now and then."""
+    protocol_version = 'HTTP/1.1'
+    def log_message(self, *args):
+        pass
+
+    def answer(self, code, headers=(), body=b''):
+        self.send_response(code)
+        for name, value in dict(headers, **{'Content-Length': len(body)}).items():
+            self.send_header(name, str(value))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_PUT(self):
+        store, name = self.server.files, self.path[1:]
+        body, spec = self.rfile.read(int(self.headers['Content-Length'])), self.headers['Content-Range']
+        size = int(spec.split('/')[1])
+        have = store.setdefault(name, b'')
+        if self.server.trouble and self.server.trouble.pop(0):
+            store[name] = have + body[:len(body) // 2]  # half of it arrived, then the line dropped
+            return self.answer(503)
+        if body:
+            assert int(spec.split()[1].split('-')[0]) == len(have), 'pieces out of order'
+            store[name] = have = have + body
+        self.answer(200) if len(have) == size else self.answer(308, {'Range': 'bytes=0-%d' % (len(have) - 1)} if have else {})
+
+    def do_GET(self):
+        data = self.server.files[self.path[1:]]
+        start = int((self.headers.get('Range') or 'bytes=0-').split('=')[1].split('-')[0])
+        self.answer(206 if start else 200, {}, data[start:start + 7])  # always ends early
+
+
+class UploadTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.model = model_folder(self.root / 'My Model')
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Storage)
+        self.server.files, self.server.trouble = {}, []
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.base = 'http://127.0.0.1:%d/' % self.server.server_port
+        self.datasets, self.calls, self.private = {}, [], True
+        self.backend = mock.Mock(user='me', _call=self.kaggle)
+        for patch in (mock.patch('kaggle_upload.PIECE', 40), mock.patch.object(kaggle_upload.Uploader, '_pause', lambda self, seconds: self.stop.is_set() and self.halt())):
+            patch.start()
+            self.addCleanup(patch.stop)
+        kaggle_upload.Uploader.halt = lambda self: (_ for _ in ()).throw(local_workshop.Stopped())
+        self.addCleanup(delattr, kaggle_upload.Uploader, 'halt')
+
+    def kaggle(self, service, method, body):
+        from account_backend import KaggleApiError
+        self.calls.append(method)
+        if self.calls.count(method) == 1:
+            raise KaggleApiError(429, 1)
+        if method == 'StartBlobUpload':
+            return {'createUrl': self.base + body['name'], 'token': 'T-' + body['name']}
+        if method == 'CreateDataset':
+            self.datasets[body['slug']] = body
+            return {}
+        if body['datasetSlug'] not in self.datasets:
+            raise KaggleApiError(403)
+        return {'status': 'READY', 'isPrivate': self.private}
+
+    def upload(self, stop=None, progress=lambda event: None):
+        return kaggle_upload.Uploader(self.backend, self.root / 'uploads.json', stop or threading.Event(), progress).ensure(self.model, 'My Model')
+
+    def test_an_interrupted_upload_arrives_whole_and_only_once(self):
+        self.server.trouble = [False, True, False, False, True, True]
+        slug, files = self.upload()
+        for name, size in files:
+            self.assertEqual(self.server.files[name], (self.model / name).read_bytes())
+        made = self.datasets[slug]
+        self.assertTrue(made['isPrivate'])
+        self.assertEqual({f['token'] for f in made['files']}, {'T-config.json', 'T-tokenizer.json', 'T-model.safetensors'})
+        starts = self.calls.count('StartBlobUpload')
+        self.assertEqual(self.upload()[0], slug)
+        self.assertEqual(self.calls.count('StartBlobUpload'), starts)
+
+    def test_a_stopped_upload_goes_on_later(self):
+        stop = threading.Event()
+        with self.assertRaises(local_workshop.Stopped):
+            self.upload(stop, lambda event: event['percent'] and event['percent'] > 40 and stop.set())
+        half = len(self.server.files['model.safetensors'])
+        self.assertTrue(0 < half < (self.model / 'model.safetensors').stat().st_size)
+        starts = self.calls.count('StartBlobUpload')
+        self.upload()  # Storage insists that pieces continue where they stopped
+        self.assertEqual(self.calls.count('StartBlobUpload'), starts)
+
+    def test_a_public_dataset_is_refused(self):
+        self.private = False
+        with self.assertRaisesRegex(RuntimeError, '不是私有'):
+            self.upload()
+
+    def test_the_session_fetches_the_files(self):
+        self.server.files['model.safetensors'] = bytes(range(50))
+        job = remote_workshop.Job.__new__(remote_workshop.Job)
+        job.source, job.phase = str(self.root / 'source'), lambda *args: None
+        (self.root / 'source').mkdir()
+        job.fetch_files([{'name': 'model.safetensors', 'bytes': 50, 'url': self.base + 'model.safetensors'}])
+        self.assertEqual((self.root / 'source' / 'model.safetensors').read_bytes(), bytes(range(50)))
+
+    def test_a_run_uploads_first_and_sends_no_path(self):
+        core = mock.Mock(stopping=threading.Event())
+        backend = core.backend = FakeBackend([[DONE]])
+        seen = {}
+        backend.workshop_upload = lambda path, name, store, stop, progress: (progress({'phase': 'upload', 'message': 'm', 'percent': 5}), seen.update(uploading=space.uploading), ('slug', [('a', 1)]))[2]
+        backend.workshop_links = lambda slug, files, stop: [{'name': 'a', 'bytes': 1, 'url': 'https://signed'}]
+        backend.workshop_start = lambda job, config, rows, progress: seen.update(config=config, still=space.uploading)
+        space = workshop.Workshop(core, self.root / 'state', interval=.01)
+        space.start({'kind': 'abliterate', 'path': str(self.model)}, 'me')
+        wait(lambda: space.state['state'] == 'complete')
+        self.assertTrue(seen['uploading'])
+        self.assertNotIn('path', seen['config'])
+        self.assertEqual(seen['config']['files'][0]['url'], 'https://signed')
+        self.assertNotIn('signed', (self.root / 'state' / 'workshop.json').read_text())
+        self.assertNotIn(str(self.model), (self.root / 'state' / 'workshop.json').read_text())
 
 
 class PackagingTests(unittest.TestCase):

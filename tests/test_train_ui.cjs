@@ -40,11 +40,11 @@ test('search results leave out models that no longer refuse, except for fine-tun
  run("tab='lora';showFound()");assert.equal(rows.length,2);
  run("found={query:'q',error:'offline'};showFound()");assert.equal(element('foundTitle').textContent,'offline');assert.equal(element('found').hidden,true);
 });
-test('a folder on this computer is changed on this computer; fine-tuning stays on Kaggle',()=>{
- const {element,run}=page({mode:'search'});element('path').value=' /models/a ';element('strength').value='1';element('model').value='m';
- const body=JSON.parse(run("source='computer';JSON.stringify(payload())"));
- assert.equal(body.where,'local');assert.equal(body.path,'/models/a');assert.equal('model' in body,false);
- assert.equal(run("source='hub';where='local';payload().where"),'local');
- assert.equal(run("CC.android=true;payload().where"),'kaggle');
- assert.equal(run("CC.android=false;tab='lora';place()"),'kaggle');
+test('a folder on this computer goes to Kaggle unless it should run here',()=>{
+ const {element,run}=page({mode:'search',level:'normal'});element('path').value=' /models/a ';element('strength').value='1';element('model').value='m';
+ const body=()=>JSON.parse(run('JSON.stringify(payload())'));
+ run("source='computer'");assert.equal(body().where,'kaggle');assert.equal(body().path,'/models/a');assert.equal('model' in body(),false);
+ run("where='local'");assert.equal(body().where,'local');
+ run("tab='lora'");assert.equal(body().where,'kaggle');assert.equal(body().path,'/models/a');
+ run("CC.android=true");assert.equal(body().where,'kaggle');assert.equal(body().model,'m');assert.equal('path' in body(),false);
 });

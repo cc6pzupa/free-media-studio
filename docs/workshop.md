@@ -39,11 +39,20 @@
 
 请遵守原模型的许可证和当地法律。破甲后的模型不再主动拒绝，使用后果由你负责。
 
-## 在自己的电脑上破甲
+## 用电脑上的模型
 
-“模型来自”选 **这台电脑**：点 **浏览…** 选模型文件夹，或从自动列出的 Hugging Face 缓存里选。也可以选 Hugging Face 上的模型，再把“运行在”改成 **这台电脑**。不需要 Kaggle 账号。
+“模型来自”选 **这台电脑**：点 **浏览…** 选模型文件夹，或从自动列出的 Hugging Face 缓存里选。破甲和微调都可以用。
 
-- **文件夹**里要有 `config.json`、分词器和 `.safetensors` 权重。GGUF 和其他量化版不行。原文件只读取，不会改动。
+- **文件夹**里要有 `config.json`、分词器和 `.safetensors` 权重，在 Kaggle 上处理最大 33 GB。GGUF 和其他量化版不行。原文件只读取，不会改动。
+- 模型先传到你 Kaggle 账号的**私有数据集** `cc-source-<名称>`，只有你能看到，再由双 T4 会话取回处理。上传时不开 GPU 会话，不耗额度。
+- **同一个模型只传一次**，下次直接用。断网会自动重试；停止或关掉应用后，6 天内重新开始会接着传。
+- 上传时间看你的网速：8B 约 16 GB，上行 50 Mbps 约 45 分钟。
+- 不再需要时，到 Kaggle 的 Datasets 页面删除这个数据集。
+
+## 在自己的电脑上运行破甲
+
+把“运行在”改成 **这台电脑**，不需要 Kaggle 账号；电脑上的模型和 Hugging Face 上的模型都可以。
+
 - **第一次**会自动安装独立的 Python 和 PyTorch（下载约 1–3 GB，装好后占 2–6 GB），放在应用的数据文件夹里，不影响电脑上其他 Python。需要能访问 GitHub、PyPI 和 Hugging Face（测试题从那里下载）。
 - **显存 / 内存**：
 
@@ -70,7 +79,9 @@ Open **Workshop** in the navigation, choose a model and start. It runs on your o
 
 **LoRA fine-tuning** takes JSONL, JSON or CSV (up to 20 MB) or examples typed in the page, trains in 4 bits on the replies only (for reasoning models such as Qwen3: the last reply of each conversation, without thinking), and draws training and validation loss. You can finish early and keep the result. Language models only.
 
-**On your own computer** (Windows x64, Apple silicon, Linux; no Kaggle account): choose *This computer* and a model folder with `config.json`, tokenizer and `.safetensors` files, or a model from the listed Hugging Face cache; or pick a model on Hugging Face and set *Run on* to this computer. The first run installs its own Python and PyTorch (1–3 GB download). An 8B model needs an NVIDIA card with about 8 GB, or an Apple computer with about 32 GB; a processor alone is very slow, so keep to models under 2B. The original files are only read, about 3.5 times their size is needed while working, and the GGUF is saved in Downloads / CC Media Studio. Fine-tuning runs on Kaggle only.
+**Models from your computer**: under *Model from*, choose *This computer* and a model folder with `config.json`, tokenizer and `.safetensors` files, or a model from the listed Hugging Face cache. It is sent to a private dataset `cc-source-<name>` in your Kaggle account, which only you can see, and the session fetches it from there; this works for abliteration and fine-tuning. Uploading uses no GPU quota, happens once per model, and continues after an interruption (within 6 days). Delete the dataset on Kaggle when you no longer need it.
+
+**On your own computer** (Windows x64, Apple silicon, Linux; no Kaggle account): set *Run on* to this computer, for a model from either source. The first run installs its own Python and PyTorch (1–3 GB download). An 8B model needs an NVIDIA card with about 8 GB, or an Apple computer with about 32 GB; a processor alone is very slow, so keep to models under 2B. The original files are only read, about 3.5 times their size is needed while working, and the GGUF is saved in Downloads / CC Media Studio. Fine-tuning runs on Kaggle only.
 
 Type to search Hugging Face, or enter the full name of an original chat model, on Kaggle up to 33 GB of weights (about 14–16B). Supported: Qwen2.5 / 3 / 3.5, Llama, Mistral, Gemma 2 / 3 / 4, Phi-3 / 4, GLM-4, Granite, OLMo 2 / 3, SmolLM3, EXAONE 4. Weight editing was checked on shrunken versions of each; full runs were only made with Qwen3. The result is a GGUF file that lives in the Kaggle session and **is lost when the session ends** (after 60 idle minutes while unsaved). Save it to a new private Kaggle dataset, from which `workshop/<name>` loads again later, or download it to this computer.
 

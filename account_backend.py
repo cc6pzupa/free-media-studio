@@ -14,8 +14,8 @@ else:
 
 
 class KaggleApiError(RuntimeError):
-    def __init__(self, status):
-        self.status=status
+    def __init__(self, status, retry_after=None):
+        self.status=status;self.retry_after=retry_after
         super().__init__(f'Kaggle API 操作失败（HTTP {status}）。请检查账号权限、手机号验证和 GPU 额度。')
 
 
@@ -48,7 +48,9 @@ class AccountBackend:
             response=self.http.post('https://api.kaggle.com/v1/'+service+'/'+method,json=body,timeout=timeout)
         except requests.RequestException:
             raise RuntimeError('无法连接 Kaggle，请检查网络；没有自动重复提交。') from None
-        if not response.ok:raise KaggleApiError(response.status_code)
+        if not response.ok:
+            wait=str(getattr(response,'headers',{}).get('Retry-After') or '')
+            raise KaggleApiError(response.status_code,min(120,int(wait)) if wait.isdigit() else None)
         data=response.json()
         if isinstance(data,dict) and isinstance(data.get('code'),int) and data['code']>=400:raise KaggleApiError(data['code'])
         return data
@@ -298,6 +300,15 @@ class AccountBackend:
 
     def _saved_handle(self,slug):
         return self.user+'/cc-model-'+slug
+
+    def workshop_upload(self,folder,name,store,stop,progress):
+        """Put a model of this computer into the account's private storage. Needs no session."""
+        from kaggle_upload import Uploader
+        return Uploader(self,store,stop,progress).ensure(folder,name)
+
+    def workshop_links(self,slug,files,stop):
+        from kaggle_upload import Uploader
+        return Uploader(self,'',stop,lambda event:None).links(slug,files)
 
     def workshop_start(self,job,config,rows,progress=None):
         with self.lock:return self._workshop(progress or (lambda event:None)).start(job,config,rows)

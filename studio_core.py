@@ -633,7 +633,7 @@ class StudioCore:
 
     def idle_remaining(self):
         minutes=(self.config or {}).get('keep_alive_minutes',15)
-        if not minutes or self.idle_since is None or self.store.pending() or self.llm_active or self.workshop.on_session or self.session_state not in ('active','release_failed'):
+        if not minutes or self.idle_since is None or self.store.pending() or self.llm_active or self.workshop.on_session and not self.workshop.uploading or self.session_state not in ('active','release_failed'):
             return None
         minutes=self._hold(minutes,self.config['user'])
         return max(0,math.ceil(minutes*60-(time.monotonic()-self.idle_since)))

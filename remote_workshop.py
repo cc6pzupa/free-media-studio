@@ -244,6 +244,15 @@ class Job:
             self.room(2.5)
             self.emit('model', repo=self.repo, bytes=self.bytes)
             return self.read_limits()
+        if self.config.get('files'):
+            # A model from the user's computer, waiting in their private storage.
+            self.repo, self.source = self.config['model'], os.path.join(WORK, 'source')
+            self.bytes = sum(f['bytes'] for f in self.config['files'] if f['name'].endswith('.safetensors'))
+            self.emit('model', repo=self.repo, bytes=self.bytes)
+            shutil.rmtree(self.source, ignore_errors=True)
+            os.makedirs(self.source)
+            self.fetch_files(self.config['files'])
+            return self.read_limits()
         self.phase('download', '正在查找模型', 0)
         self.repo, self.bytes = find_repo(self.config['model'])
         if self.local:
@@ -273,6 +282,35 @@ class Job:
             done.set()
             thread.join()
         self.read_limits()
+
+    def fetch_files(self, files):
+        total, before, shown = sum(f['bytes'] for f in files), 0, 0
+        for item in files:
+            path, failures = os.path.join(self.source, os.path.basename(item['name'])), 0
+            open(path, 'wb').close()
+            while os.path.getsize(path) < item['bytes']:
+                done = os.path.getsize(path)
+                try:
+                    request = urllib.request.Request(item['url'], headers={'Range': 'bytes=%d-' % done} if done else {})
+                    with urllib.request.urlopen(request, timeout=60) as response, open(path, 'ab' if done and response.status == 206 else 'wb') as out:
+                        while True:
+                            piece = response.read(8 * 1024 * 1024)
+                            if not piece:
+                                break
+                            out.write(piece)
+                            if time.time() - shown > 2:
+                                shown, have = time.time(), before + out.tell()
+                                self.phase('download', '正在取回你的模型 %.1f / %.1f GB' % (have / 1e9, total / 1e9), round(100 * have / total, 1))
+                except OSError as error:
+                    print('download interrupted:', type(error).__name__, flush=True)
+                if os.path.getsize(path) <= done:
+                    failures += 1
+                    if failures > 5:
+                        raise UserError('从你的 Kaggle 取回模型失败，请重新开始（不需要再上传）。')
+                    time.sleep(3 * failures)
+            if os.path.getsize(path) != item['bytes']:
+                raise UserError('取回的 %s 不完整，请重新开始（不需要再上传）。' % item['name'])
+            before += item['bytes']
 
     def room(self, times):
         if shutil.disk_usage(WORK).free < times * self.bytes:

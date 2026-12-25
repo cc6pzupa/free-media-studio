@@ -42,17 +42,25 @@ class Uploader:
         if self.stop.wait(seconds):
             raise Stopped
 
-    def _call(self, service, method, body, tries=8):
-        """Kaggle answers 429 when asked too often; wait and ask again."""
-        for attempt in range(tries):
+    def _call(self, service, method, body, tries=6):
+        """Kaggle answers 429 when asked too often: wait as long as it says, up to 20 minutes."""
+        failures, limited, deadline = 0, 0, time.time() + 1200
+        while True:
             self._pause(0)
             try:
                 return self.backend._call(service, method, body)
             except Exception as error:
                 status = getattr(error, 'status', None)
-                if attempt == tries - 1 or not (status in (429, 500, 502, 503) or status is None and isinstance(error, RuntimeError)):
+                if status == 429 and time.time() < deadline:
+                    limited += 1
+                    if limited > 1:
+                        self.progress({'phase': 'upload', 'message': 'Kaggle 暂时限制了请求次数，会自动重试', 'percent': None})
+                    self._pause(max(error.retry_after or 0, min(90, 10 * 2 ** (limited - 1))) + 2)
+                    continue
+                failures += 1
+                if failures >= tries or not (status in (500, 502, 503, 504) or status is None and isinstance(error, RuntimeError)):
                     raise
-                self._pause(getattr(error, 'retry_after', None) or min(60, 5 * 2 ** attempt))
+                self._pause(min(60, 5 * 2 ** (failures - 1)))
 
     # ---- Pieces ----
     def _read_store(self):
@@ -167,14 +175,15 @@ class Uploader:
                 raise RuntimeError('Kaggle 没有接受这个模型，请检查账号是否验证了手机号、存储空间是否足够。')
             self.saved.pop(slug, None)
             self._write_store()
-        deadline = time.time() + 3600
+        deadline, wait = time.time() + 3600, 5
         while status != 'ready':
             if status in ('error', 'failed'):
                 raise RuntimeError('Kaggle 处理这个模型时出错了，请到 Kaggle 的数据集页面删除 %s 后重试。' % slug)
             if time.time() > deadline:
                 raise RuntimeError('Kaggle 还没处理完上传的模型，请稍后重新开始，不需要再传。')
             self.progress({'phase': 'upload', 'message': 'Kaggle 正在处理上传的文件', 'percent': None})
-            self._pause(8)
+            self._pause(wait)
+            wait = min(30, wait * 2)
             status = self._status(slug)
         about = self._call(DATASETS, 'GetDataset', {'ownerSlug': self.backend.user, 'datasetSlug': slug})
         if about.get('isPrivate') is not True:
@@ -185,13 +194,14 @@ class Uploader:
         """Short-lived download links, so that the session needs no key."""
         result = []
         for name, size in files:
-            for attempt in range(8):
+            for attempt in range(12):
                 self._pause(0)
                 answer = self.backend.http.post('https://api.kaggle.com/v1/%s/DownloadDataset' % DATASETS, timeout=(20, 60), allow_redirects=False,
                                                 json={'ownerSlug': self.backend.user, 'datasetSlug': slug, 'fileName': name, 'raw': True})
                 if answer.status_code != 429:
                     break
-                self._pause(min(60, int(answer.headers.get('Retry-After') or 10)))
+                wait = answer.headers.get('Retry-After') or ''
+                self._pause(min(120, max(int(wait) if wait.isdigit() else 0, 10 * (attempt + 1))))
             url = answer.headers.get('Location') or ''
             if not url.startswith('https://'):
                 raise RuntimeError('Kaggle 没有给出 %s 的下载链接，请稍后重试。' % name)

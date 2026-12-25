@@ -40,17 +40,22 @@ class AccountBackend:
         directory=Path(cache_dir) if cache_dir else Path(os.environ.get('EASY_CONFIG_PATH',str(Path.home()/'.kaggle-qwen-client/settings.json'))).parent/'sessions'
         self.cache_file=directory/(user+'-'+notebook_slug+'.json')
         self.backend=None;self.video_backend=None;self.llm_backend=None;self.workshop=None;self.llm_stops=0;self.lock=threading.Lock()
+        self.patient=None  # the thread that waits when Kaggle limits requests
         # A CPU-only session (no GPU quota) for language models, in its own notebook.
         self.cpu=None;self.llm_target='gpu'
 
     def _call(self,service,method,body,timeout=(20,90)):
-        try:
-            response=self.http.post('https://api.kaggle.com/v1/'+service+'/'+method,json=body,timeout=timeout)
-        except requests.RequestException:
-            raise RuntimeError('无法连接 Kaggle，请检查网络；没有自动重复提交。') from None
-        if not response.ok:
+        for attempt in range(8):
+            try:
+                response=self.http.post('https://api.kaggle.com/v1/'+service+'/'+method,json=body,timeout=timeout)
+            except requests.RequestException:
+                raise RuntimeError('无法连接 Kaggle，请检查网络；没有自动重复提交。') from None
+            if response.ok:break
             wait=str(getattr(response,'headers',{}).get('Retry-After') or '')
-            raise KaggleApiError(response.status_code,min(120,int(wait)) if wait.isdigit() else None)
+            error=KaggleApiError(response.status_code,min(120,int(wait)) if wait.isdigit() else None)
+            # A 429 was not carried out, so a long job in the background may ask again.
+            if response.status_code!=429 or attempt==7 or self.patient!=threading.get_ident():raise error
+            time.sleep(max(error.retry_after or 0,min(60,10*(attempt+1))))
         data=response.json()
         if isinstance(data,dict) and isinstance(data.get('code'),int) and data['code']>=400:raise KaggleApiError(data['code'])
         return data
@@ -311,7 +316,10 @@ class AccountBackend:
         return Uploader(self,'',stop,lambda event:None).links(slug,files)
 
     def workshop_start(self,job,config,rows,progress=None):
-        with self.lock:return self._workshop(progress or (lambda event:None)).start(job,config,rows)
+        with self.lock:
+            self.patient=threading.get_ident()
+            try:return self._workshop(progress or (lambda event:None)).start(job,config,rows)
+            finally:self.patient=None
 
     def workshop_call(self,function,*args):
         """poll, finish or stop the job. Never starts a new Kaggle session for it."""

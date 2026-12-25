@@ -589,6 +589,13 @@ class UploadTests(unittest.TestCase):
         self.upload()  # Storage insists that pieces continue where they stopped
         self.assertEqual(self.calls.count('StartBlobUpload'), starts)
 
+    def test_a_long_rate_limit_is_waited_out(self):
+        from account_backend import KaggleApiError
+        answers, said = [KaggleApiError(429, 20)] * 15 + [{'status': 'READY'}], []
+        backend = mock.Mock(user='me', _call=mock.Mock(side_effect=answers))
+        self.assertEqual(kaggle_upload.Uploader(backend, self.root / 'u.json', threading.Event(), said.append)._status('x'), 'ready')
+        self.assertIn('限制', said[-1]['message'])
+
     def test_a_public_dataset_is_refused(self):
         self.private = False
         with self.assertRaisesRegex(RuntimeError, '不是私有'):

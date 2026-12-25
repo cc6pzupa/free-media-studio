@@ -11,6 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kernel_workshop
+import local_workshop
 import model_search
 import remote_workshop
 import workshop
@@ -369,6 +370,127 @@ class LocalTests(unittest.TestCase):
         points = [{'step': i, 'loss': 1.0} for i in range(1, 5001)]
         thin = workshop.thin(points)
         self.assertEqual((len(thin), thin[-1]), (400, {'step': 5000, 'loss': 1.0}))
+
+
+def model_folder(folder, drop=(), **config):
+    """A tiny but complete model folder."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    header = json.dumps({'__metadata__': {}, 'model.layers.0.mlp.down_proj.weight': {'dtype': 'F32', 'shape': [3, 4], 'data_offsets': [0, 48]}}).encode()
+    files = {'config.json': json.dumps(dict({'model_type': 'qwen3'}, **config)).encode(), 'tokenizer.json': b'{}',
+             'model.safetensors': len(header).to_bytes(8, 'little') + header + b'0' * 48}
+    for name, data in files.items():
+        if name not in drop:
+            (folder / name).write_bytes(data)
+    return folder
+
+
+class ComputerTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+
+    def test_a_model_folder(self):
+        info = local_workshop.folder_info('"%s"' % model_folder(self.folder / 'My Model'))
+        self.assertEqual((info['name'], info['parameters'], info['half']), ('My Model', 12, 24))
+        self.assertEqual(local_workshop.folder_info(self.folder / 'My Model' / 'config.json')['name'], 'My Model')
+
+    def test_unusable_folders_say_why(self):
+        (self.folder / 'gguf').mkdir()
+        (self.folder / 'gguf' / 'a.gguf').touch()
+        broken = model_folder(self.folder / 'broken')
+        (broken / 'model.safetensors').write_bytes(b'abc')
+        partial = model_folder(self.folder / 'partial')
+        (partial / 'model.safetensors.index.json').write_text('{"weight_map": {"a": "model-00002.safetensors"}}')
+        for path, reason in ((self.folder / 'nowhere', '找不到'), (self.folder / 'gguf', 'GGUF'), (broken, '读不出来'), (partial, '缺少 1 个'),
+                             (model_folder(self.folder / 'a', drop=['config.json']), 'config.json'), (model_folder(self.folder / 'b', drop=['tokenizer.json']), '分词器'),
+                             (model_folder(self.folder / 'c', quantization_config={}, model_type='gpt_oss'), '结构'), (model_folder(self.folder / 'd', quantization_config={'bits': 4}), '量化')):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, reason):
+                local_workshop.folder_info(path)
+
+    def test_the_hugging_face_cache_is_listed(self):
+        model_folder(self.folder / 'hub' / 'models--Qwen--Qwen3-8B' / 'snapshots' / 'abc')
+        model_folder(self.folder / 'root' / 'originals' / 'a--b')
+        with mock.patch.dict('os.environ', {'HF_HUB_CACHE': str(self.folder / 'hub')}):
+            self.assertEqual([m['name'] for m in local_workshop.installed(self.folder / 'root')], ['Qwen/Qwen3-8B', 'a/b'])
+
+    def test_what_fits(self):
+        plan = remote_workshop.local_plan
+        self.assertEqual([plan(16e9, 'cuda', memory * 1e9) for memory in (24, 8, 6)], ['half', '4bit', None])
+        self.assertEqual([plan(16e9, 'mps', 32e9), plan(16e9, 'mps', 24e9), plan(16e9, 'cpu', 24e9)], ['half', None, 'half'])
+
+    def test_converter_files(self):
+        names = ['llama-b1-bin-win-cuda-12.4-x64.zip', 'cudart-llama-bin-win-cuda-12.4-x64.zip', 'llama-b1-bin-win-cpu-x64.zip', 'llama-b1-bin-macos-arm64.tar.gz', 'llama-b1-bin-ubuntu-vulkan-x64.tar.gz', 'llama-b1-bin-ubuntu-x64.tar.gz']
+        pick = lambda system, cpu: [n for n in names if remote_workshop.converter_asset(n, system, cpu)]
+        self.assertEqual((pick('win32', 'AMD64'), pick('darwin', 'arm64'), pick('linux', 'x86_64')), ([names[2]], [names[3]], [names[5]]))
+
+    def test_requests(self):
+        path = str(model_folder(self.folder / 'My Model'))
+        config, _ = workshop.validate({'kind': 'abliterate', 'where': 'local', 'path': path})
+        self.assertEqual((config['model'], config['slug'], config['half']), ('My Model', 'my-model-abliterated', 24))
+        for body in ({'kind': 'lora', 'where': 'local', 'model': 'a/b'}, {'kind': 'abliterate', 'path': path}, {'kind': 'abliterate', 'where': 'moon', 'model': 'a/b'}):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                workshop.validate(body)
+
+    def runner(self, program):
+        """A Workshop whose local tools are this Python and whose program is a stand-in."""
+        (self.folder / 'source.py').write_text(program)
+        core = mock.Mock(stopping=threading.Event())
+        space = workshop.Workshop(core, self.folder, interval=.05)
+        for name, value in {'install': lambda self, notify: None, 'python': Path(sys.executable)}.items():
+            patch = mock.patch.object(local_workshop.LocalRunner, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        original = Path.with_name
+        patch = mock.patch.object(Path, 'with_name', lambda path, name: self.folder / 'source.py' if name == 'remote_workshop.py' else original(path, name))
+        patch.start()
+        self.addCleanup(patch.stop)
+        patch = mock.patch('workshop.download_folder', lambda fallback: self.folder)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return core, space
+
+    BODY = {'kind': 'abliterate', 'where': 'local', 'model': 'Qwen/Qwen3-0.6B'}
+
+    def test_a_run_here_leaves_kaggle_alone(self):
+        core, space = self.runner("import json,sys,os\nc=json.load(open(sys.argv[1]+'/config.json',encoding='utf-8'))\nassert os.environ['CC_WORKSHOP_ROOT'] and c['memory']\n"
+                                  "open(sys.argv[1]+'/events.jsonl','w').write(json.dumps({'type':'done','result':{'slug':c['slug'],'kind':'abliterate','base':'b','quant':'Q4_K_M','bytes':5,'file':c['models']+'/x.gguf'}})+'\\n')\n")
+        space.start(self.BODY)
+        self.assertFalse(space.on_session)
+        wait(lambda: space.state['state'] == 'complete')
+        wait(lambda: not space.busy)
+        self.assertEqual((space.models[0]['session'], space.models[0]['file']), (False, str(self.folder) + '/x.gguf'))
+        core.workshop_ended.assert_not_called()
+        with self.assertRaisesRegex(ValueError, '已经在这台电脑上'):
+            space.keep(space.models[0]['slug'], 'kaggle', 'me')
+
+    def test_stop_and_a_crash(self):
+        _, space = self.runner('import time\ntime.sleep(60)\n')
+        space.start(self.BODY)
+        wait(lambda: space.state['state'] == 'running')
+        pid = space.local._pid(space.state['id'])
+        space.stop()
+        wait(lambda: space.state['state'] == 'cancelled')
+        self.assertFalse(local_workshop.process_alive(pid))
+        (self.folder / 'source.py').write_text('raise SystemExit(1)')
+        wait(lambda: not space.busy)
+        space.start(self.BODY)
+        wait(lambda: space.state['state'] == 'error')
+        self.assertIn('意外结束', space.state['message'])
+
+    def test_a_restarted_app_follows_the_run_again(self):
+        core, space = self.runner('import time\ntime.sleep(60)\n')
+        space.start(self.BODY)
+        wait(lambda: space.state['state'] == 'running')
+        core.stopping.set()
+        wait(lambda: not space.busy)
+        again = workshop.Workshop(mock.Mock(stopping=threading.Event()), self.folder, interval=.05)
+        again.resume()
+        self.assertTrue(again.busy)
+        threading.Thread(target=space.local.process.wait, daemon=True).start()  # the old app is gone, so nobody holds its child
+        again.stop()
+        wait(lambda: again.state['state'] == 'cancelled', 15)
 
 
 class PackagingTests(unittest.TestCase):

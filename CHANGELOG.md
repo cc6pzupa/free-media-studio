@@ -1,5 +1,14 @@
 # 更新记录 / Changelog
 
+## 0.13.0（预览 / preview）
+
+- **工坊直接搜索 Hugging Face**：不再只有三个 Qwen 快捷按钮。打开就列出下载最多的可用模型，输入名称即可搜索；自动排除太大、已量化、需要申请许可、结构不支持的模型。
+- **更多模型**：Qwen2.5 / 3 / 3.5、Llama、Mistral、Gemma 2 / 3 / 4、Phi-3 / 4、GLM-4、Granite、OLMo 2 / 3、SmolLM3、EXAONE 4。修复 Gemma 3 / 4 不能微调、Phi 和 GLM 微调时只训练了一部分权重的问题。
+- **本机破甲**：可以选电脑上的模型文件夹（自动列出 Hugging Face 缓存里的模型），也可以直接在自己的电脑上运行，不需要 Kaggle。支持 NVIDIA 显卡、Apple M 芯片和处理器；第一次自动安装运行环境。原模型只读取，不改动；结果保存到“下载 / CC Media Studio”。
+- **The workshop searches Hugging Face**: popular usable models are listed at once and typing searches all of them; models that are too large, quantized, gated or of an unsupported structure are left out.
+- **More models**: Qwen2.5 / 3 / 3.5, Llama, Mistral, Gemma 2 / 3 / 4, Phi-3 / 4, GLM-4, Granite, OLMo 2 / 3, SmolLM3, EXAONE 4. Gemma 3 / 4 can be fine-tuned, and Phi and GLM now train all their matrices.
+- **Abliteration on your own computer**: choose a model folder (the Hugging Face cache is listed) or run any model locally without Kaggle, on NVIDIA cards, Apple silicon or the processor. The tools install themselves once. The original model is never changed; the result goes to Downloads / CC Media Studio.
+
 ## 0.12.0（预览 / preview）
 
 - **模型工坊**：点选操作给语言模型**破甲**（逐层试自动挑最好的一层，或全部层一起改），实时画出每一层的拒答率，并对比前后的拒答、误拒和数学正确率；**LoRA 微调**支持 JSONL / JSON / CSV 和手动添加，画出损失曲线，可提前结束。结果一键聊天、存到自己的 Kaggle 私有数据集或下载 GGUF。[说明](docs/workshop.md)

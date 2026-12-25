@@ -444,7 +444,7 @@ class StudioCore:
             if not changed and 'keep_alive_minutes' not in config:normalized['keep_alive_minutes']=self.config['keep_alive_minutes']
             # Automatic-account sessions survive a switch; other connections cannot be kept.
             keeps_sessions=callable(getattr(self.backend,'release_session',None))
-            if changed and self.workshop.busy:raise ValueError('模型工坊正在运行，完成或停止后再切换账号。')
+            if changed and self.workshop.on_session:raise ValueError('模型工坊正在运行，完成或停止后再切换账号。')
             if changed and self.backend is not None and self.store.pending() and not keeps_sessions:
                 raise ValueError('队列尚有任务，请完成后再切换账号或连接配置。')
             parked=self.parked.pop(fingerprint,None) if changed else None
@@ -529,7 +529,7 @@ class StudioCore:
         """Release one account's Kaggle session now, active or parked."""
         with self.lock:
             if self.config and self.config['user']==user:
-                if self.store.pending_for(self.fingerprint) or self.llm_active or self.workshop.busy:raise ValueError('该账号还有任务在运行，完成后再释放。')
+                if self.store.pending_for(self.fingerprint) or self.llm_active or self.workshop.on_session:raise ValueError('该账号还有任务在运行，完成后再释放。')
                 target=('active',self.backend)
             else:
                 found=[(fp,entry) for fp,entry in self.parked.items() if entry['config']['user']==user]
@@ -587,6 +587,7 @@ class StudioCore:
 
     def _resume_workshop(self):
         with self.lock:
+            self.workshop.resume()
             if self.config and callable(getattr(self.backend,'workshop_call',None)):self.workshop.resume(self.config['user'])
 
     def status(self):
@@ -624,7 +625,7 @@ class StudioCore:
         with self.lock:
             if (model_id not in (None,'qwen-image-2.1') or extended) and (self.config or {}).get('mode')!='account':raise ValueError('新增模型、尺寸、负面提示词与图片编辑请使用自动账号模式。')
             if self.releasing:raise ValueError('正在释放空闲会话，请稍后重试。')
-            if self.workshop.busy:raise ValueError('模型工坊正在使用这个会话，请等它完成或先停止。')
+            if self.workshop.on_session:raise ValueError('模型工坊正在使用这个会话，请等它完成或先停止。')
             if not self.backend:raise ValueError('先在 GUI 保存账号配置，或设置 KAGGLE_USERNAME 与 KAGGLE_API_TOKEN。')
             job,reused=self.store.submit(params,self.fingerprint,request_id or secrets.token_hex(16))
         self.wake.set()
@@ -632,7 +633,7 @@ class StudioCore:
 
     def idle_remaining(self):
         minutes=(self.config or {}).get('keep_alive_minutes',15)
-        if not minutes or self.idle_since is None or self.store.pending() or self.llm_active or self.workshop.busy or self.session_state not in ('active','release_failed'):
+        if not minutes or self.idle_since is None or self.store.pending() or self.llm_active or self.workshop.on_session or self.session_state not in ('active','release_failed'):
             return None
         minutes=self._hold(minutes,self.config['user'])
         return max(0,math.ceil(minutes*60-(time.monotonic()-self.idle_since)))
@@ -642,6 +643,8 @@ class StudioCore:
         return max(minutes,HOLD_MINUTES) if self.workshop.holding(user) else minutes
 
     def workshop_start(self,body):
+        # A job on this computer needs no Kaggle account and disturbs nothing there.
+        if body.get('where')=='local':return self.workshop.start(body)
         with self.lock:
             if self.releasing:raise ValueError('正在释放空闲会话，请稍后重试。')
             if self.backend is None:raise ValueError('请先在“账号与连接”中保存 Kaggle 账号。')
@@ -667,7 +670,7 @@ class StudioCore:
         backend=self._llm_backend()
         with self.lock:
             # A model on the CPU session does not touch the workshop's session.
-            if self.workshop.busy and (target or getattr(backend,'llm_target','gpu'))!='cpu':raise ValueError('模型工坊正在使用这个会话，请等它完成或先停止。')
+            if self.workshop.on_session and (target or getattr(backend,'llm_target','gpu'))!='cpu':raise ValueError('模型工坊正在使用这个会话，请等它完成或先停止。')
             if self.releasing:raise ValueError('正在释放空闲会话，请稍后重试。')
             self.llm_active+=1
         try:return call(backend)
@@ -714,7 +717,7 @@ class StudioCore:
             if not self.backend or (self.config or {}).get('mode')!='account':
                 raise ValueError('视频需要自动账号模式。')
             if self.releasing:raise ValueError('正在释放会话，请稍后重试。')
-            if self.workshop.busy:raise ValueError('模型工坊正在使用这个会话，请等它完成或先停止。')
+            if self.workshop.on_session:raise ValueError('模型工坊正在使用这个会话，请等它完成或先停止。')
             job,reused=self.store.submit(params,self.fingerprint,request_id or secrets.token_hex(16))
         self.wake.set()
         return dict(job,deduplicated=reused)

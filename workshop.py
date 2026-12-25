@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+from local_workshop import LocalRunner, Stopped, folder_info
+
 ROOT = '/kaggle/temp/cc-workshop'
 WORKSHOP_FILES = ('remote_workshop.py', 'kernel_workshop.py')
 KINDS = ('abliterate', 'lora')
@@ -164,16 +166,30 @@ def validate(body):
     from llm_session import validate_name
     if not isinstance(body, dict) or body.get('kind') not in KINDS:
         raise ValueError('请选择破甲或微调。')
-    model = validate_name(body.get('model'))
-    if ':' in model or model.startswith('workshop/'):
+    where = body.get('where', 'kaggle')
+    if where not in ('kaggle', 'local'):
+        raise ValueError('运行位置无效。')
+    if where == 'local' and body['kind'] != 'abliterate':
+        raise ValueError('在这台电脑上目前只能破甲，微调请用 Kaggle。')
+    if body.get('path') and where != 'local':
+        raise ValueError('这台电脑上的模型只能在这台电脑上处理。')
+    folder = None
+    if body.get('path'):
+        folder = folder_info(body['path'])
+        model = folder['name']
+    else:
+        model = validate_name(body.get('model'))
+    if not folder and ':' in model or model.startswith('workshop/'):
         raise ValueError('请填写原版模型的名称，例如 Qwen/Qwen3-8B。')
-    if model.lower().endswith('gguf'):
+    if not folder and model.lower().endswith('gguf'):
         raise ValueError('GGUF 版不能修改，请填写原版模型，例如 Qwen/Qwen3-8B。')
     quant = body.get('quant', 'Q4_K_M')
     if quant not in QUANTS:
         raise ValueError('输出精度无效。')
     kind = body['kind']
-    config = {'kind': kind, 'model': model, 'quant': quant}
+    config = {'kind': kind, 'model': model, 'quant': quant, 'where': where}
+    if folder:
+        config.update(path=folder['path'], half=folder['half'])
     suffix = '-abliterated' if kind == 'abliterate' else '-lora'
     name = body.get('name') or model.split('/')[-1] + suffix
     if not isinstance(name, str):
@@ -288,10 +304,10 @@ def fold(state, event):
         state['best'] = event.get('layer')
     elif kind == 'baseline':
         state['baseline'] = event.get('refusal')
-    elif kind in ('model', 'dataset', 'score'):
+    elif kind in ('model', 'dataset', 'score', 'device'):
         state[kind] = {k: v for k, v in event.items() if k not in ('type', 't')}
     elif kind == 'done':
-        state.update(state='complete', result=event.get('result'), phase='complete', message='模型已做好，可以直接聊天。', percent=100, finished=time.time())
+        state.update(state='complete', result=event.get('result'), phase='complete', message='模型已做好，保存在 %s' % event['result']['file'] if (event.get('result') or {}).get('file') else '模型已做好，可以直接聊天。', percent=100, finished=time.time())
     elif kind == 'error':
         state.update(state='error', message=event.get('message') or '运行出错。', percent=None, finished=time.time())
     return state
@@ -321,6 +337,7 @@ class Workshop:
         self.state = None
         self.models = []
         self.task = None  # saving or downloading a finished model
+        self.local = LocalRunner(Path(directory) / 'workshop', self.stop_requested, lambda: download_folder(self.path.parent))
         try:
             saved = json.loads(self.path.read_text(encoding='utf-8'))
             self.state, self.models = saved.get('job'), saved.get('models') or []
@@ -336,8 +353,16 @@ class Workshop:
         temporary.replace(self.path)
 
     @property
-    def busy(self):
+    def on_computer(self):
+        return bool(self.state and self.state.get('where') == 'local')
+
+    @property
+    def on_session(self):
         """The Kaggle session belongs to the workshop now."""
+        return self.busy and not (self.on_computer and self.state['state'] in RUNNING)
+
+    @property
+    def busy(self):
         return bool(self.state and self.state['state'] in RUNNING and self.thread and self.thread.is_alive()) or bool(self.task and self.task['state'] == 'running')
 
     def holding(self, account):
@@ -359,11 +384,12 @@ class Workshop:
                 job['losses'] = thin(job.get('losses') or [])
                 job.pop('offset', None)
                 if job['state'] in RUNNING and not self.busy:
-                    job['message'] = '等待连接账号 %s 后继续显示进度' % job['account']
-            return {'job': job, 'models': [dict(m) for m in self.models], 'task': dict(self.task) if self.task else None}
+                    job['message'] = '等待连接账号 %s 后继续显示进度' % job['account'] if job['account'] else '正在恢复'
+            return {'job': job, 'models': [dict(m) for m in self.models], 'local_ready': self.local.ready, 'task': dict(self.task) if self.task else None}
 
-    def start(self, body, account):
+    def start(self, body, account=None):
         config, rows = validate(body)
+        local = config['where'] == 'local'
         with self.lock:
             if self.busy:
                 raise ValueError('模型工坊正在运行，请等它完成或先停止。')
@@ -373,15 +399,15 @@ class Workshop:
                 config['slug'] = base[:29].strip('-') + '-%d' % n
                 n += 1
             config['started'] = time.time()
-            self.state = {'id': secrets.token_hex(16), 'account': account, 'state': 'starting', 'phase': 'session', 'message': '正在准备 Kaggle 会话', 'percent': None,
+            self.state = {'id': secrets.token_hex(16), 'where': config['where'], 'account': None if local else account, 'state': 'starting', 'phase': 'session', 'message': '正在准备运行环境' if local else '正在准备 Kaggle 会话', 'percent': None,
                           'started': config['started'], 'offset': 0, 'rows': len(rows) if rows else None,
-                          'config': {k: v for k, v in config.items() if k not in ('extra_refused', 'extra_normal', 'started')}}
+                          'config': {k: v for k, v in config.items() if k not in ('extra_refused', 'extra_normal', 'started', 'path', 'half')}}
             self._save()
             self._launch(config, rows)
             return self.status()
 
-    def resume(self, account):
-        """After a restart: pick up the job that kept running on Kaggle."""
+    def resume(self, account=None):
+        """After a restart: pick up the job that kept running on Kaggle or, without an account, here."""
         with self.lock:
             if not self.state or self.state['state'] not in RUNNING or self.thread and self.thread.is_alive() or self.state.get('account') != account:
                 return
@@ -426,7 +452,8 @@ class Workshop:
                 fold(self.state, {'type': 'progress', 'phase': 'session', 'message': event.get('message'), 'percent': event.get('percent')})
 
     def _run(self, config, rows):
-        backend, job = self.core.backend, self.state['id']
+        local, job = self.on_computer, self.state['id']
+        backend = self.local if local else self.core.backend
         try:
             if config is not None:
                 backend.workshop_start(job, config, rows, self._notify)
@@ -435,13 +462,17 @@ class Workshop:
                         self.state['state'] = 'running'
                     self._save()
             self._follow(backend, job)
+        except Stopped:
+            self._fail('已停止。', 'cancelled')
         except ValueError as error:
             self._fail(str(error))
         except Exception as error:
             text = str(error)
-            self._fail(text if isinstance(error, (RuntimeError, TimeoutError)) and text and 'http' not in text.lower() else '无法在 Kaggle 上启动，请检查网络后重试。')
+            self._fail(text if isinstance(error, (RuntimeError, TimeoutError)) and text and 'http' not in text.lower()
+                       else '无法在这台电脑上启动，请重试。' if local else '无法在 Kaggle 上启动，请检查网络后重试。')
         finally:
-            self.core.workshop_ended()
+            if not local:
+                self.core.workshop_ended()
 
     def _follow(self, backend, job):
         failures, finishing = 0, False
@@ -477,12 +508,12 @@ class Workshop:
                 if self.state['state'] == 'complete':
                     result = self.state['result']
                     self.models.insert(0, {'slug': result['slug'], 'kind': result['kind'], 'base': result['base'], 'quant': result['quant'], 'bytes': result['bytes'],
-                                           'account': self.state['account'], 'created': time.time(), 'session': True, 'saved': False, 'file': None})
+                                           'account': self.state['account'], 'created': time.time(), 'session': not self.on_computer, 'saved': False, 'file': result.get('file')})
                 self._save()
                 if self.state['state'] in ('complete', 'error'):
                     return
             if not answer['alive'] and not answer['events']:
-                return self._fail('任务在 Kaggle 上意外结束了，可能是内存不足。请换小一点的模型重试。')
+                return self._fail('任务意外结束了，可能是内存不足。请关掉其他程序，或换小一点的模型重试。' if self.on_computer else '任务在 Kaggle 上意外结束了，可能是内存不足。请换小一点的模型重试。')
             if not answer['events']:
                 self.stop_requested.wait(self.interval)
             elif not answer['more']:
@@ -512,6 +543,8 @@ class Workshop:
             if self.busy:
                 raise ValueError('模型工坊正在运行，请稍后再试。')
             model = self._model(slug)
+            if not model['account']:
+                raise ValueError('这个模型已经在这台电脑上了。')
             if model['account'] != account:
                 raise ValueError('这个模型属于另一个 Kaggle 账号，请先切换账号。')
             if not model['session']:

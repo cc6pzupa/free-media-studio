@@ -24,12 +24,12 @@ test('every phase the Kaggle side reports has a place in the steps',()=>{
 test('abliteration form',()=>{
  const {element,run}=page({mode:'all'});
  element('model').value=' Qwen/Qwen3-8B ';element('quant').value='Q4_K_M';element('strength').value='0.8';element('math').checked=true;element('hard').value='a\n\n b ';
- assert.deepEqual(JSON.parse(run('JSON.stringify(payload())')),{kind:'abliterate',model:'Qwen/Qwen3-8B',quant:'Q4_K_M',mode:'all',strength:.8,test_math:true,extra_refused:['a','b'],extra_normal:[]});
+ assert.deepEqual(JSON.parse(run('JSON.stringify(payload())')),{kind:'abliterate',model:'Qwen/Qwen3-8B',quant:'Q4_K_M',where:'kaggle',mode:'all',strength:.8,test_math:true,extra_refused:['a','b'],extra_normal:[]});
 });
 test('fine-tuning form',()=>{
  const {element,run}=page({level:'strong'});
  element('model').value='m';element('quant').value='Q8_0';element('epochs').value='4';element('maxLength').value='1024';element('name').value='bot';
- assert.deepEqual(JSON.parse(run("tab='lora';data='x';JSON.stringify(payload())")),{kind:'lora',model:'m',quant:'Q8_0',name:'bot',data:'x',epochs:4,max_length:1024,test_questions:[],rank:32,rate:3e-4});
+ assert.deepEqual(JSON.parse(run("tab='lora';data='x';JSON.stringify(payload())")),{kind:'lora',model:'m',quant:'Q8_0',where:'kaggle',name:'bot',data:'x',epochs:4,max_length:1024,test_questions:[],rank:32,rate:3e-4});
 });
 test('search results leave out models that no longer refuse, except for fine-tuning',()=>{
  const {element,run}=page();
@@ -39,4 +39,12 @@ test('search results leave out models that no longer refuse, except for fine-tun
  rows[0].attributes.onclick();assert.equal(element('model').value,'a/b');assert.equal(rows[0].attributes['aria-pressed'],'true');
  run("tab='lora';showFound()");assert.equal(rows.length,2);
  run("found={query:'q',error:'offline'};showFound()");assert.equal(element('foundTitle').textContent,'offline');assert.equal(element('found').hidden,true);
+});
+test('a folder on this computer is changed on this computer; fine-tuning stays on Kaggle',()=>{
+ const {element,run}=page({mode:'search'});element('path').value=' /models/a ';element('strength').value='1';element('model').value='m';
+ const body=JSON.parse(run("source='computer';JSON.stringify(payload())"));
+ assert.equal(body.where,'local');assert.equal(body.path,'/models/a');assert.equal('model' in body,false);
+ assert.equal(run("source='hub';where='local';payload().where"),'local');
+ assert.equal(run("CC.android=true;payload().where"),'kaggle');
+ assert.equal(run("CC.android=false;tab='lora';place()"),'kaggle');
 });

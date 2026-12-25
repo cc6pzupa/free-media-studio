@@ -1,0 +1,25 @@
+name: Local workshop
+# A real run on each system: installs the tools and abliterates a small model.
+on:
+  workflow_dispatch:
+  push:
+    paths: [local_workshop.py, remote_workshop.py, packaging/check_local_workshop.py, .github/workflows/local-workshop.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python packaging/check_local_workshop.py "${{ runner.temp }}/local workshop"
+        env:
+          PYTHONUTF8: '1'

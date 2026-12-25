@@ -6,7 +6,7 @@
 
 本分支提供 [视频功能预览](docs/video.md)：三档模型、MP4 播放与下载，以及 GUI、MCP、ComfyUI 和 Kaggle Notebook 入口。
 
-0.12.0（[更新记录](CHANGELOG.md)）：新增[模型工坊](docs/workshop.md)（点选破甲与 LoRA 微调）、聊天传文件和全新界面。0.11.0：[语言模型](docs/llm.md)支持 Qwen4-35B-A3B（双 T4 实测 Q4_K_M 33.5 token/秒，Q6_K_XL 22.5 token/秒）和分片发布的大模型，可用 `模型名:Q4_K_M` 指定量化版本。0.10.0 新增 [图片编辑、尺寸与批量预览](docs/editing.md)：图生图、涂抹局部编辑、图生视频、7 种尺寸、负面提示词，以及 GUI 批量生成与 ZIP 打包。
+0.13.0（[更新记录](CHANGELOG.md)）：工坊可搜索 Hugging Face 上的模型，并能在自己的电脑上破甲本地模型。0.12.0：新增[模型工坊](docs/workshop.md)（点选破甲与 LoRA 微调）、聊天传文件和全新界面。0.11.0：[语言模型](docs/llm.md)支持 Qwen4-35B-A3B（双 T4 实测 Q4_K_M 33.5 token/秒，Q6_K_XL 22.5 token/秒）和分片发布的大模型，可用 `模型名:Q4_K_M` 指定量化版本。0.10.0 新增 [图片编辑、尺寸与批量预览](docs/editing.md)：图生图、涂抹局部编辑、图生视频、7 种尺寸、负面提示词，以及 GUI 批量生成与 ZIP 打包。
 
 使用自己的 Kaggle GPU 额度生成图片。双击启动器，填写 Kaggle 用户名和 API Key，即可在本机界面创作；模型下载、加载和推理都在云端完成。
 
@@ -25,7 +25,7 @@
 
 **语言模型、多账号与本机 AI 工具（预览）**：在 Kaggle 上运行大模型，自动从 Hugging Face 选择最合适的量化版本；聊天页可传 PDF、Word、Excel、PPT、代码等文件，自动保存多个对话；提供 OpenAI 兼容接口；保存多个账号并切换（不中断会话）；一键接入本机的 OpenCode、Aider、Continue 等工具。[说明](docs/llm.md)
 
-**模型工坊（预览）**：点选操作给语言模型破甲（逐层试或全部层，实时画出每层拒答率）或做 LoRA 微调，结果直接用来聊天，可存到自己的 Kaggle 或下载。[说明](docs/workshop.md)
+**模型工坊（预览）**：点选操作给语言模型破甲（逐层试或全部层，实时画出每层拒答率）或做 LoRA 微调，结果直接用来聊天，可存到自己的 Kaggle 或下载；破甲也可以在自己的电脑上对本地模型运行。[说明](docs/workshop.md)
 
 **安卓（预览）**：Android 10+ 64 位手机可安装 APK，界面与桌面版相同，生成仍在 Kaggle 上进行。[安卓说明](docs/android.md)
 

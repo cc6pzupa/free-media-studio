@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-VERSION='0.12.0'
+VERSION='0.13.0'
 
 
 def main():
@@ -34,7 +34,7 @@ def main():
         for model in VIDEO_MODELS:ast.parse(video_bootstrap_code(model,install=False))
         from workshop import bootstrap_code as workshop_bootstrap
         ast.parse(workshop_bootstrap())
-        import account_backend,session_backend,batch_backend,media_inputs,documents,chat_store,studio_routes,workshop,model_search,websocket,requests,kaggle,pypdf
+        import account_backend,session_backend,batch_backend,media_inputs,documents,chat_store,studio_routes,workshop,model_search,local_workshop,websocket,requests,kaggle,pypdf
         print('CC Media Studio bundle check passed');return 0
     if '--worker' in sys.argv:
         sys.argv.remove('--worker')

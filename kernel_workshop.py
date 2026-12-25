@@ -82,20 +82,24 @@ def _alive(folder):
         return None
 
 
-def poll(job, offset, limit):
+def read_events(path, offset, limit):
     """New events after `offset`: whole lines only."""
-    folder = _folder(job)
-    if not os.path.isdir(folder):
-        raise ValueError('这个会话里没有该任务。')
-    alive = _alive(folder) is not None
-    path = os.path.join(folder, 'events.jsonl')
     raw = b''
     if os.path.exists(path):
         with open(path, 'rb') as handle:
             handle.seek(offset)
             raw = handle.read(limit)
     raw = raw[:raw.rfind(b'\n') + 1]
-    return {'events': [json.loads(line) for line in raw.splitlines()], 'offset': offset + len(raw), 'alive': alive, 'more': len(raw) > limit // 2}
+    return {'events': [json.loads(line) for line in raw.splitlines()], 'offset': offset + len(raw), 'more': len(raw) > limit // 2}
+
+
+def poll(job, offset, limit):
+    folder = _folder(job)
+    if not os.path.isdir(folder):
+        raise ValueError('这个会话里没有该任务。')
+    # Asked first: events written by a job that ends right now are then still read.
+    alive = _alive(folder) is not None
+    return dict(read_events(os.path.join(folder, 'events.jsonl'), offset, limit), alive=alive)
 
 
 def finish(job):

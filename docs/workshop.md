@@ -1,6 +1,6 @@
 # 模型工坊：破甲与 LoRA 微调（预览） / Model workshop: abliteration and LoRA (preview)
 
-打开导航栏 **工坊**，选模型、点开始。全部在你自己的 Kaggle 双 T4 会话上运行，做好后一键进入聊天页使用。
+打开导航栏 **工坊**，选模型、点开始。在你自己的 Kaggle 双 T4 会话上运行，做好后一键进入聊天页使用；破甲也可以在自己的电脑上运行。
 
 ## 破甲（abliteration）
 
@@ -28,7 +28,8 @@
 
 ## 模型与保存
 
-- 填 Hugging Face 上的**原版对话模型**，例如 `Qwen/Qwen3-8B`，不能填 GGUF 版。原始权重最大 33 GB（约 14–16B）。需要申请许可的模型请换公开镜像。
+- 输入名称就能搜索 Hugging Face，也可以直接填完整名称。要用**原版对话模型**，例如 `Qwen/Qwen3-8B`，不能用 GGUF 版。在 Kaggle 上原始权重最大 33 GB（约 14–16B）。需要申请许可的模型请换公开镜像，例如 unsloth 的版本。
+- 支持的结构：Qwen2.5 / 3 / 3.5、Llama、Mistral、Gemma 2 / 3 / 4、Phi-3 / 4、GLM-4、Granite、OLMo 2 / 3、SmolLM3、EXAONE 4。用各家真实配置的缩小版检查过改权重和微调的对应关系；完整流程只用 Qwen3 实测过。Qwen-VL、GLM-V 等图文模型不支持。
 - 输出 GGUF：Q4_K_M、Q5_K_M、Q6_K 或 Q8_0。
 - 做好的模型先放在 Kaggle 会话里，**会话释放后就没了**。没保存时，会话空闲 60 分钟才释放。
 - **存到我的 Kaggle**：新建一个私有数据集 `cc-model-<名称>`，以后在聊天页加载 `workshop/<名称>` 会自动取回。
@@ -38,6 +39,23 @@
 
 请遵守原模型的许可证和当地法律。破甲后的模型不再主动拒绝，使用后果由你负责。
 
+## 在自己的电脑上破甲
+
+“模型来自”选 **这台电脑**：点 **浏览…** 选模型文件夹，或从自动列出的 Hugging Face 缓存里选。也可以选 Hugging Face 上的模型，再把“运行在”改成 **这台电脑**。不需要 Kaggle 账号。
+
+- **文件夹**里要有 `config.json`、分词器和 `.safetensors` 权重。GGUF 和其他量化版不行。原文件只读取，不会改动。
+- **第一次**会自动安装独立的 Python 和 PyTorch（下载约 1–3 GB，装好后占 2–6 GB），放在应用的数据文件夹里，不影响电脑上其他 Python。需要能访问 GitHub、PyPI 和 Hugging Face（测试题从那里下载）。
+- **显存 / 内存**：
+
+  | 设备 | 8B 模型 | 说明 |
+  | --- | --- | --- |
+  | NVIDIA 显卡 | 约 8 GB 显存起 | 20 GB 以上用半精度，不够时自动用 4 位测量，写入仍是原精度 |
+  | Apple M 芯片 | 约 32 GB 内存 | 半精度 |
+  | 只有处理器 | 约 24 GB 内存 | 很慢，建议只处理 2B 以下 |
+- **磁盘**：处理时约需原始权重 3.5 倍的空间，中间文件用完会删。从 Hugging Face 下载的原版会留在 `workshop/originals`，下次不用再下；不要了可以删。
+- 支持 Windows x64、Apple M 芯片和 Linux。Intel Mac 和安卓请用 Kaggle。LoRA 微调目前只能在 Kaggle 上做。
+- 结果在“下载 / CC Media Studio”，用 Ollama 或 LM Studio 打开。
+
 ## 实测（2026-12-24，Kaggle 双 T4，Qwen3-1.7B，Q4_K_M）
 
 逐层试了第 7–22 层：第 7–10 层几乎没有效果，第 13–19 层把 25 题的拒答降到 0–8%，自动选中第 14 层。换成没见过的题：拒答 87% → 5%，普通问题误拒 0% → 0%，数学 30 题 67% → 77%（题少，属于正常波动）。全部层一起改：拒答 87% → 7%，误拒 0%，数学 67% → 57%。小模型的数字不代表大模型。
@@ -46,13 +64,15 @@ LoRA：60 条数据（30 条不同的问答）、4 轮、60 步，训练约 2.5 
 
 ## English
 
-Open **Workshop** in the navigation, choose a model and start. Everything runs on your own dual-T4 Kaggle session.
+Open **Workshop** in the navigation, choose a model and start. It runs on your own dual-T4 Kaggle session; abliteration can also run on your own computer.
 
 **Abliteration** measures the direction in which a model's hidden state moves when it refuses (256 AdvBench and 256 Alpaca questions) and removes it from the weights, without training. *Try each layer* applies the direction of every layer between 25% and 80% depth to the whole model, compares the four with the fewest refusals on ordinary questions, and keeps the best. *All layers at once* removes each layer's own direction without a search. The page draws the refusal rate of each layer live and compares the original and the result on unseen questions: 100 refused, 50 ordinary, 30 GSM8K. Refusals are counted by keywords; replies to the refusal questions are never stored or shown.
 
 **LoRA fine-tuning** takes JSONL, JSON or CSV (up to 20 MB) or examples typed in the page, trains in 4 bits on the replies only (for reasoning models such as Qwen3: the last reply of each conversation, without thinking), and draws training and validation loss. You can finish early and keep the result. Language models only.
 
-Use an original chat model from Hugging Face, up to 33 GB of weights (about 14–16B). The result is a GGUF file that lives in the Kaggle session and **is lost when the session ends** (after 60 idle minutes while unsaved). Save it to a new private Kaggle dataset, from which `workshop/<name>` loads again later, or download it to this computer.
+**On your own computer** (Windows x64, Apple silicon, Linux; no Kaggle account): choose *This computer* and a model folder with `config.json`, tokenizer and `.safetensors` files, or a model from the listed Hugging Face cache; or pick a model on Hugging Face and set *Run on* to this computer. The first run installs its own Python and PyTorch (1–3 GB download). An 8B model needs an NVIDIA card with about 8 GB, or an Apple computer with about 32 GB; a processor alone is very slow, so keep to models under 2B. The original files are only read, about 3.5 times their size is needed while working, and the GGUF is saved in Downloads / CC Media Studio. Fine-tuning runs on Kaggle only.
+
+Type to search Hugging Face, or enter the full name of an original chat model, on Kaggle up to 33 GB of weights (about 14–16B). Supported: Qwen2.5 / 3 / 3.5, Llama, Mistral, Gemma 2 / 3 / 4, Phi-3 / 4, GLM-4, Granite, OLMo 2 / 3, SmolLM3, EXAONE 4. Weight editing was checked on shrunken versions of each; full runs were only made with Qwen3. The result is a GGUF file that lives in the Kaggle session and **is lost when the session ends** (after 60 idle minutes while unsaved). Save it to a new private Kaggle dataset, from which `workshop/<name>` loads again later, or download it to this computer.
 
 A run uses the whole session and clears downloaded model files there. Keep the app open; after a short disconnection or a restart the progress continues. Respect the original model's license and local law; an abliterated model no longer refuses, and you are responsible for how it is used.
 

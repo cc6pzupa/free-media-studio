@@ -5,6 +5,8 @@ GET  /activity            the running job, for the progress pill on every page
 GET  /chats, /chats/<id>  saved conversations
 POST /chats, /chats/<id>/delete
 GET  /workshop            the model workshop's job and finished models
+GET  /workshop/computer   this computer's hardware and the models on it
+POST /workshop/folder     look at a model folder; without a path, ask with the system's dialog
 GET  /workshop/models     original models on Hugging Face the workshop can use
 POST /workshop/<action>   start, stop, keep, forget; check looks at training data
 POST /files/extract       text of an attached document (raw body, X-File-Name)
@@ -82,6 +84,14 @@ def handle_get(handler, path, ui_ok):
     if path == '/workshop':
         _workshop(handler, ui_ok, lambda client: client.workshop())
         return True
+    if path == '/workshop/computer':
+        if not ui_ok():
+            handler.send(401, {'error': {'message': '访问密钥无效'}})
+            return True
+        import local_workshop
+        from studio_core import state_directory
+        handler.send(200, dict(local_workshop.hardware(), models=local_workshop.installed(state_directory() / 'workshop')))
+        return True
     if path == '/workshop/models':
         if not ui_ok():
             handler.send(401, {'error': {'message': '访问密钥无效'}})
@@ -124,7 +134,7 @@ def _body(handler, limit):
 
 
 def handle_post(handler, path, ui_ok):
-    action = re.fullmatch(r'/workshop/(check|start|stop|keep|forget)', path)
+    action = re.fullmatch(r'/workshop/(check|folder|start|stop|keep|forget)', path)
     if action:
         def call(client):
             body = json.loads(_body(handler, MAX_REQUEST_BYTES))
@@ -133,6 +143,12 @@ def handle_post(handler, path, ui_ok):
             if action.group(1) == 'check':
                 import workshop
                 return workshop.dataset_summary(body.get('data'))
+            if action.group(1) == 'folder':
+                import local_workshop
+                chosen = body.get('path') or local_workshop.choose_folder('选择模型文件夹 / Choose the model folder')
+                if chosen is None:
+                    raise ValueError('这台电脑打不开选择窗口，请把文件夹路径粘贴到输入框。')
+                return {'model': local_workshop.folder_info(chosen) if chosen else None}
             return client.workshop(action.group(1), body)
         _workshop(handler, ui_ok, call)
         return True

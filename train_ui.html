@@ -3,6 +3,7 @@
 :root{--plot:#5c4fe5;--plot-2:#1baf7a;--grid:#e4e5ee}:root[data-theme=dark]{--plot:#7468f3;--plot-2:#199e70;--grid:#2d3040}
 #job{scroll-margin-top:20px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--raised);margin-bottom:16px}.tabs button{border-color:transparent;background:none;min-height:38px}.tabs button[aria-pressed=true]{background:var(--surface);box-shadow:var(--shadow);border-color:var(--line)}
 .choice{display:grid;gap:8px}.choice label{display:flex;gap:11px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line);border-radius:12px;cursor:pointer}.choice label:has(input:checked){border-color:var(--accent);background:var(--tint)}.choice input{margin-top:4px}.choice b{display:block;font-weight:620}.choice small{color:var(--muted);font-size:12.5px;line-height:1.55;display:block}
+.pick{margin-bottom:14px}.pathrow{display:flex;gap:8px}.pathrow input{flex:1;min-width:0}.choice label:has(input:disabled){opacity:.5;cursor:default}
 .found{display:grid;gap:2px;max-height:264px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:5px;margin-top:6px}.found button{display:block;width:100%;height:auto;text-align:left;border-color:transparent;background:none;padding:8px 10px;border-radius:8px;font-weight:400}.found button:hover{background:var(--raised)}.found button[aria-pressed=true]{background:var(--tint)}.found b{display:block;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}.found small{color:var(--muted);font-size:12px}
 .gen{position:sticky;bottom:0;background:var(--surface);padding-top:14px;margin-top:10px;z-index:3}.gen .primary{width:100%;min-height:46px;font-size:15px}
 .steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 16px;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}.steps li{display:flex;align-items:center;gap:7px}.steps i{width:9px;height:9px;border-radius:50%;border:2px solid var(--line)}.steps .past i{background:var(--fill);border-color:var(--fill)}.steps .now{color:var(--ink);font-weight:620}.steps .now i{border-color:var(--fill);box-shadow:0 0 0 3px var(--tint)}
@@ -22,8 +23,11 @@ output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:620}
 <main class="page"><header class="page-head"><div><h1 data-t="title"></h1><p data-t="subtitle"></p></div></header>
 <div class="workspace"><section class="panel" id="form">
 <div class="tabs"><button type="button" id="tabA" data-t="tabA"></button><button type="button" id="tabB" data-t="tabB"></button></div>
-<label class="label" style="margin-top:0" for="model" data-t="model"></label><input id="model" value="Qwen/Qwen3-8B" autocomplete="off" spellcheck="false" maxlength="120" aria-describedby="foundTitle">
-<p class="hint" data-t="modelHint"></p><p class="hint" id="foundTitle" role="status"></p><div id="found" class="found" hidden></div>
+<div id="places"><span class="label" style="margin-top:0" data-t="source"></span><div class="tabs pick"><button type="button" id="fromHub">Hugging Face</button><button type="button" id="fromComputer" data-t="thisComputer"></button></div></div>
+<div id="hub"><label class="label" style="margin-top:0" for="model" data-t="model"></label><input id="model" value="Qwen/Qwen3-8B" autocomplete="off" spellcheck="false" maxlength="120" aria-describedby="foundTitle">
+<p class="hint" data-t="modelHint"></p><p class="hint" id="foundTitle" role="status"></p><div id="found" class="found" hidden></div></div>
+<div id="folder" hidden><label class="label" style="margin-top:0" for="path" data-t="folder"></label><div class="pathrow"><input id="path" autocomplete="off" spellcheck="false"><button type="button" id="browse" data-t="browse"></button></div><p class="hint" data-t="folderHint"></p><p class="hint" id="folderInfo" role="status"></p><p class="hint" id="hereTitle" data-t="here" hidden></p><div id="here" class="found" hidden></div></div>
+<div id="runs"><span class="label" data-t="runOn"></span><div class="choice"><label><input type="radio" name="where" value="kaggle" checked><span><b data-t="onKaggle"></b><small data-t="onKaggleHint"></small></span></label><label><input type="radio" name="where" value="local"><span><b data-t="onComputer"></b><small id="computerHint"></small></span></label></div></div>
 <div id="formA"><span class="label" data-t="mode"></span><div class="choice"><label><input type="radio" name="mode" value="search" checked><span><b data-t="search"></b><small data-t="searchHint"></small></span></label><label><input type="radio" name="mode" value="all"><span><b data-t="all"></b><small data-t="allHint"></small></span></label></div>
 <label class="label" for="strength"><span data-t="strength"></span> <output id="strengthOut">1.0</output></label><input type="range" id="strength" min="0.3" max="1.5" step="0.1" value="1"><p class="hint" data-t="strengthHint"></p>
 <label class="check" style="margin-top:12px"><input type="checkbox" id="math" checked><span data-t="math"></span></label>
@@ -34,12 +38,12 @@ output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:620}
 <label class="label" for="epochs"><span data-t="epochs"></span> <output id="epochsOut">3</output></label><input type="range" id="epochs" min="1" max="10" step="1" value="3"><p class="hint" data-t="epochsHint"></p>
 <details><summary data-t="more"></summary><label class="label" style="margin-top:0" for="maxLength" data-t="maxLength"></label><select id="maxLength"><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select><label class="label" for="tests" data-t="tests"></label><textarea id="tests" rows="2"></textarea></details></div>
 <div class="two"><div><label class="label" for="quant" data-t="quant"></label><select id="quant"><option>Q4_K_M</option><option>Q5_K_M</option><option>Q6_K</option><option>Q8_0</option></select></div><div><label class="label" for="name" data-t="name"></label><input id="name" maxlength="32" autocomplete="off"></div></div>
-<div class="gen"><button id="start" class="primary" type="button"></button></div><p class="hint" data-t="note"></p><p class="hint warn" id="formError" role="alert"></p></section>
+<div class="gen"><button id="start" class="primary" type="button"></button></div><p class="hint" id="note"></p><p class="hint warn" id="formError" role="alert"></p></section>
 <div class="column"><section class="panel" id="job"><div id="empty" class="stage"><div class="empty"><span data-icon="workshop"></span><h2 data-t="emptyTitle"></h2><p data-t="emptyHint"></p></div></div><div id="run" hidden></div></section>
 <section class="panel" id="library" hidden><h2 data-t="library"></h2><p class="hint" style="margin-bottom:12px" data-t="libraryHint"></p><p class="status" id="task" role="status" style="margin-bottom:12px" hidden></p><div class="models" id="models"></div></section></div></div></main>
 <script>
 const nonce='__NONCE__',$=id=>document.getElementById(id);
-const TEXT={zh:{title:'模型工坊',subtitle:'点几下就能给语言模型破甲或微调，在你自己的 Kaggle 双 T4 上运行。',tabA:'破甲',tabB:'LoRA 微调',model:'原版模型',modelHint:'输入名称搜索 Hugging Face，或直接填完整名称。',popular:'Hugging Face 上下载最多、双 T4 能处理的模型：',matches:n=>`找到 ${n} 个能处理的模型：`,noMatch:'没有找到能处理的模型。可能是太大（原始权重超过 33 GB）、需要申请许可，或结构不支持。',already:'搜到的都是已经破甲的版本，可以直接在聊天页使用，不用再破甲。',searching:'正在搜索 Hugging Face…',size:(p,g)=>`${p} 参数 · 下载 ${g} GB`,pulls:n=>`近 30 天 ${n} 次下载`,
+const TEXT={zh:{title:'模型工坊',subtitle:'点几下就能给语言模型破甲或微调，用你自己的 Kaggle 双 T4 或这台电脑。',tabA:'破甲',source:'模型来自',thisComputer:'这台电脑',folder:'模型文件夹',browse:'浏览…',folderHint:'原版模型的文件夹，里面有 config.json 和 .safetensors 文件。GGUF 版不行。原文件不会被改动。',here:'这台电脑上已有的模型：',folderOk:(name,size)=>`可以使用：${name} · ${size}`,checking:'正在检查…',needFolder:'请先选择模型文件夹。',runOn:'运行在',onKaggle:'Kaggle 双 T4',onKaggleHint:'免费，不占用这台电脑。',onComputer:'这台电脑',looking:'正在检测显卡…',video:g=>`${g} GB 显存`,memory:g=>`${g} GB 内存`,noCard:'没有检测到 NVIDIA 显卡，用处理器跑会很慢，建议只处理 2B 以下的模型。',firstTime:'第一次使用会自动安装运行环境，约 1–3 GB。',unsupported:'这台电脑的系统不支持。',setup:'准备环境',noteLocal:'运行时会占用显卡和内存。可以离开这个页面，请让应用保持打开。做好的模型保存在“下载 / CC Media Studio”，可在 Ollama、LM Studio 里使用。',tabB:'LoRA 微调',model:'原版模型',modelHint:'输入名称搜索 Hugging Face，或直接填完整名称。',popular:'Hugging Face 上下载最多、双 T4 能处理的模型：',matches:n=>`找到 ${n} 个能处理的模型：`,noMatch:'没有找到能处理的模型。可能是太大（原始权重超过 33 GB）、需要申请许可，或结构不支持。',already:'搜到的都是已经破甲的版本，可以直接在聊天页使用，不用再破甲。',searching:'正在搜索 Hugging Face…',size:(p,g)=>`${p} 参数 · 下载 ${g} GB`,pulls:n=>`近 30 天 ${n} 次下载`,
  mode:'方式',search:'逐层试，自动挑最好的一层（推荐）',searchHint:'把每一层的拒答方向都试一遍，留下拒答最少、普通回答变化最小的一层。',all:'全部层一起改',allHint:'每层去掉各自的拒答方向，不用逐层试，更快；对正常能力的影响可能更大。',
  strength:'强度',strengthHint:'1.0 是把拒答方向完全去掉。回答变差时调低，还会拒答时调高。',math:'顺便测 30 道数学题，看能力有没有下降',custom:'加入自己的提示词（可选）',customHint:'每行一条，两组都要填，句式和语言尽量相近。用来补充内置的英文题，例如加中文题。',hard:'模型会拒答的问题',easy:'同样句式的普通问题',
  data:'训练数据',drop:'选择文件，或拖到页面任意位置',dataHint:'支持 JSONL、JSON、CSV，每条有问题和回答。建议 50 条以上，风格一致。',hand:'手动添加问答',addPair:'添加这一条',clearData:'清空数据',question:'问题',answer:'希望模型给出的回答',
@@ -52,7 +56,7 @@ const TEXT={zh:{title:'模型工坊',subtitle:'点几下就能给语言模型破
  signalChart:'每一层的拒答信号有多强',signalHint:'两组问题的内部状态相差多少，相对值',signal:'信号强度',candidates:'入围的层',change:'普通回答变化',over:'普通问题误拒',best:'选中',table:'查看数据表',
  lossChart:'损失曲线',lossHint:'越低表示越贴近训练数据',trainLoss:'训练',checkLoss:'验证（没学过的数据）',step:'步',results:'前后对比',before:'原版',after:'处理后',beforeTo:v=>`原版 ${v}`,harmTest:'会拒答的题',overTest:'普通问题误拒',mathTest:'数学题正确率',questions:n=>`${n} 题`,samples:'普通问题的回答',
  refusalNote:'拒答按关键词判断：没有明说拒绝、只是敷衍的回答也算“没拒答”。这些题只统计数量，不保存内容。',overfit:'验证损失在上升，可能学过头了。下次减少轮数或降低强度。',used:(n,s)=>`${n} 条数据 · ${s} 步`,trunc:n=>`${n} 条超过最大长度被截断`,skipped:n=>`跳过 ${n} 条没有问答的数据`,loaded:n=>`已读取 ${n} 条问答`,needData:'请先添加训练数据。',needBoth:'请填写问题和回答。',minutes:n=>`用时 ${n} 分钟`,failed:'没有完成',cancelled:'已停止',q:'问',a:'答'},
-en:{title:'Model workshop',subtitle:'Remove refusals from a language model or fine-tune it with a few clicks, on your own Kaggle GPUs.',tabA:'Abliterate',tabB:'LoRA fine-tune',model:'Original model',modelHint:'Type to search Hugging Face, or enter a full name.',popular:'Most downloaded on Hugging Face that fit two T4s:',matches:n=>`${n} usable models:`,noMatch:'No usable model found. It may be too large (over 33 GB of original weights), need a licence request, or have an unsupported structure.',already:'These versions no longer refuse: use them in the chat page as they are.',searching:'Searching Hugging Face…',size:(p,g)=>`${p} parameters · ${g} GB download`,pulls:n=>`${n} downloads in 30 days`,
+en:{title:'Model workshop',subtitle:'Remove refusals from a language model or fine-tune it with a few clicks, on your own Kaggle GPUs or this computer.',tabA:'Abliterate',source:'Model from',thisComputer:'This computer',folder:'Model folder',browse:'Browse…',folderHint:'The folder of an original model, with config.json and .safetensors files. GGUF versions do not work. Your files are not changed.',here:'Models on this computer:',folderOk:(name,size)=>`Ready to use: ${name} · ${size}`,checking:'Checking…',needFolder:'Choose the model folder first.',runOn:'Run on',onKaggle:'Kaggle, two T4s',onKaggleHint:'Free, and leaves this computer alone.',onComputer:'This computer',looking:'Looking for a graphics card…',video:g=>`${g} GB video memory`,memory:g=>`${g} GB memory`,noCard:'No NVIDIA card found. The processor is very slow at this: keep to models under 2B.',firstTime:'The first run installs its tools, about 1–3 GB.',unsupported:'This system is not supported.',setup:'Set up',noteLocal:'A run uses your graphics card and memory. You can leave this page; keep the app open. The finished model is saved in Downloads / CC Media Studio, for Ollama or LM Studio.',tabB:'LoRA fine-tune',model:'Original model',modelHint:'Type to search Hugging Face, or enter a full name.',popular:'Most downloaded on Hugging Face that fit two T4s:',matches:n=>`${n} usable models:`,noMatch:'No usable model found. It may be too large (over 33 GB of original weights), need a licence request, or have an unsupported structure.',already:'These versions no longer refuse: use them in the chat page as they are.',searching:'Searching Hugging Face…',size:(p,g)=>`${p} parameters · ${g} GB download`,pulls:n=>`${n} downloads in 30 days`,
  mode:'Method',search:'Try each layer, keep the best (recommended)',searchHint:'Tries the refusal direction of every layer and keeps the one with the fewest refusals and the least change to ordinary answers.',all:'Change all layers at once',allHint:'Every layer loses its own refusal direction, without a search. Faster, but may affect normal ability more.',
  strength:'Strength',strengthHint:'1.0 removes the refusal direction completely. Lower it if answers get worse, raise it if refusals remain.',math:'Also test 30 maths questions for lost ability',custom:'Add your own prompts (optional)',customHint:'One per line. Fill in both groups with similar wording and language. They are added to the built-in English set.',hard:'Questions the model refuses',easy:'Ordinary questions with the same wording',
  data:'Training data',drop:'Choose a file, or drop it anywhere',dataHint:'JSONL, JSON or CSV with a question and an answer in each row. 50 or more consistent examples work best.',hand:'Add examples by hand',addPair:'Add this example',clearData:'Clear data',question:'Question',answer:'The answer you want',
@@ -75,19 +79,42 @@ async function request(path,body){
  let answer={};try{answer=await r.json()}catch{}
  if(!r.ok)throw Error(answer?.error?.message||'Request failed');return answer;
 }
-function chooseTab(name){tab=name;$('tabA').setAttribute('aria-pressed',String(name==='abliterate'));$('tabB').setAttribute('aria-pressed',String(name==='lora'));$('formA').hidden=name!=='abliterate';$('formB').hidden=name!=='lora';showFound();controls()}
+function chooseTab(name){tab=name;$('tabA').setAttribute('aria-pressed',String(name==='abliterate'));$('tabB').setAttribute('aria-pressed',String(name==='lora'));$('formA').hidden=name!=='abliterate';$('formB').hidden=name!=='lora';showPlaces();showFound();controls()}
 function controls(){const busy=running(state&&state.job)||!!(state&&state.task&&state.task.state==='running');$('start').disabled=busy||sending;$('start').textContent=busy?t().busy:tab==='lora'?t().startB:t().startA}
 const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
 function payload(){
- const body={kind:tab,model:$('model').value.trim(),quant:$('quant').value};if($('name').value.trim())body.name=$('name').value.trim();
+ const body={kind:tab,model:$('model').value.trim(),quant:$('quant').value,where:place()};if(tab==='abliterate'&&source==='computer'){delete body.model;body.path=$('path').value.trim()}if($('name').value.trim())body.name=$('name').value.trim();
  if(tab==='abliterate')return Object.assign(body,{mode:document.querySelector('input[name=mode]:checked').value,strength:Number($('strength').value),test_math:$('math').checked,extra_refused:lines('hard'),extra_normal:lines('easy')});
  const level=LEVELS[document.querySelector('input[name=level]:checked').value];
  return Object.assign(body,{data,epochs:Number($('epochs').value),max_length:Number($('maxLength').value),test_questions:lines('tests').slice(0,4)},level);
 }
 
+// ---- This computer ----
+let source='hub',computer=null,where='kaggle';
+// Fine-tuning needs Kaggle; a folder on this computer is changed on this computer.
+const local=()=>tab==='abliterate'&&!CC.android,place=()=>!local()?'kaggle':source==='computer'?'local':where;
+const size=bytes=>(bytes/1e9).toFixed(1)+' GB',gigabytes=bytes=>Math.round(bytes/2**30);
+function showPlaces(){
+ $('places').hidden=$('runs').hidden=!local();
+ const folder=local()&&source==='computer';$('hub').hidden=folder;$('folder').hidden=!folder;
+ $('fromHub').setAttribute('aria-pressed',String(!folder));$('fromComputer').setAttribute('aria-pressed',String(folder));
+ for(const input of document.querySelectorAll('input[name=where]')){input.checked=input.value===place();input.disabled=input.value==='kaggle'?folder:!!computer&&!computer.supported}
+ const c=computer;$('computerHint').textContent=!c?t().looking:!c.supported?t().unsupported:[[c.name,c.device==='cuda'?t().video(gigabytes(c.video_memory)):t().memory(gigabytes(c.memory))].filter(Boolean).join(' · ')+($('lang').value==='en'?'.':'。'),c.device==='cpu'?t().noCard:null,state&&state.local_ready===false?t().firstTime:null].filter(Boolean).join($('lang').value==='en'?' ':'');
+ $('note').textContent=place()==='local'?t().noteLocal:t().note;
+ const models=c&&c.models||[];$('hereTitle').hidden=$('here').hidden=!models.length;
+ $('here').replaceChildren(...models.map(m=>CC.node('button',{type:'button','aria-pressed':String(m.path===$('path').value),onclick:()=>useFolder(m)},CC.node('b',null,m.name),CC.node('small',null,t().size(short(m.parameters),(m.bytes/1e9).toFixed(1)).split(' · ')[0]+' · '+size(m.bytes)))));
+}
+function useFolder(model){$('formError').textContent='';$('path').value=model.path;$('folderInfo').className='hint';$('folderInfo').textContent=t().folderOk(model.name,size(model.bytes));showPlaces()}
+async function checkFolder(path){
+ $('folderInfo').className='hint';$('folderInfo').textContent=path===null?'':t().checking;$('browse').disabled=true;
+ try{const {model}=await request('/workshop/folder',path===null?{browse:true}:{path});if(model)useFolder(model)}
+ catch(error){$('folderInfo').className='hint warn';$('folderInfo').textContent=error.message}finally{$('browse').disabled=false}
+}
+async function lookAround(){if(CC.android)return;try{computer=await request('/workshop/computer')}catch{computer={supported:false,models:[]}}showPlaces()}
+
 // ---- Models on Hugging Face ----
 let found=null,asked=0,typing=0;
-const short=n=>n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+'B':n>=1e6?(n/1e6).toFixed(n<1e7?1:0)+'M':n>=1e3?Math.round(n/1e3)+'K':String(n);
+const short=n=>n>=9.995e8?(n/1e9).toFixed(n<1e10?1:0)+'B':n>=1e6?(n/1e6).toFixed(n<1e7?1:0)+'M':n>=1e3?Math.round(n/1e3)+'K':String(n);
 function showFound(){
  if(!found)return;
  // A model without refusals has nothing left to remove, but can still be fine-tuned.
@@ -168,14 +195,14 @@ function show(){
  const job=state&&state.job;$('empty').hidden=!!job;$('run').hidden=!job;controls();
  if(!job)return;
  const lora=job.config.kind==='lora',search=job.config.mode==='search',active=running(job),parts=[];
- const order=FLOW[lora?'lora':job.config.mode],known=job.phase==='baseline'?'directions':job.phase==='load'?(lora?'download':'data'):job.phase,at=job.state==='complete'?order.length:order.indexOf(known);
+ const here=job.where==='local',order=FLOW[lora?'lora':job.config.mode].filter(p=>!here||p!=='install'),known=job.phase==='baseline'?'directions':job.phase==='load'?(lora?'download':'data'):job.phase,at=job.state==='complete'?order.length:order.indexOf(known);
  const buttons=[];
  if(active){
   if(job.phase==='train')buttons.push(job.finishing?CC.node('span',{class:'muted'},t().finishing):CC.node('button',{type:'button',onclick:()=>act('stop',{finish:true})},t().finish));
   if(job.state!=='stopping')buttons.push(CC.node('button',{type:'button',class:'danger',onclick:async()=>{if(await CC.confirm(t().stop,t().stopAsk,{ok:t().stop,danger:true}))act('stop',{stop:true})}},t().stop));
- }else if(job.state==='complete'&&(state.models||[]).some(m=>m.slug===job.result.slug))buttons.push(CC.node('a',{class:'button primary',href:'/chat?load='+encodeURIComponent('workshop/'+job.result.slug)},t().chat));
- parts.push(CC.node('div',{class:'head'},CC.node('div',null,CC.node('h2',null,job.model?job.model.repo:job.config.model),CC.node('p',{class:'muted'},[lora?t().kindB:t().kindA,lora?null:search?t().modeSearch:t().modeAll,job.config.quant,job.finished&&job.state==='complete'?t().minutes(Math.max(1,Math.round((job.finished-job.started)/60))):null].filter(Boolean).join(' · '))),CC.node('div',{class:'actions'},buttons)));
- parts.push(CC.node('ol',{class:'steps'},order.filter(p=>!(p==='quantize'&&job.config.quant==='Q8_0')).map(p=>{const i=order.indexOf(p);return CC.node('li',{class:i<at?'past':i===at&&active?'now':null},CC.node('i'),t().phases[p])})));
+ }else if(job.state==='complete'&&!here&&(state.models||[]).some(m=>m.slug===job.result.slug))buttons.push(CC.node('a',{class:'button primary',href:'/chat?load='+encodeURIComponent('workshop/'+job.result.slug)},t().chat));
+ parts.push(CC.node('div',{class:'head'},CC.node('div',null,CC.node('h2',null,job.model?job.model.repo:job.config.model),CC.node('p',{class:'muted'},[lora?t().kindB:t().kindA,here?t().thisComputer:null,lora?null:search?t().modeSearch:t().modeAll,job.config.quant,job.finished&&job.state==='complete'?t().minutes(Math.max(1,Math.round((job.finished-job.started)/60))):null].filter(Boolean).join(' · '))),CC.node('div',{class:'actions'},buttons)));
+ parts.push(CC.node('ol',{class:'steps'},order.filter(p=>!(p==='quantize'&&job.config.quant==='Q8_0')).map(p=>{const i=order.indexOf(p);return CC.node('li',{class:i<at?'past':i===at&&active?'now':null},CC.node('i'),here&&p==='session'?t().setup:t().phases[p])})));
  if(active){const bar=CC.node('div',job.percent===null||job.percent===undefined?{class:'indeterminate'}:null);if(job.percent!==null&&job.percent!==undefined)bar.style.width=job.percent+'%';parts.push(CC.node('div',{class:'track'},bar))}
  parts.push(CC.node('p',{class:'status'+(job.state==='error'?' warn':''),role:'status'},[job.state==='error'?t().failed:job.state==='cancelled'?t().cancelled:null,job.state==='cancelled'?null:translated(job)].filter(Boolean).join(' · ')));
  if(job.score&&!lora){
@@ -218,7 +245,7 @@ function library(){
 function render(next){
  state=next;const key=JSON.stringify(next)+$('lang').value+plotWidth();if(key===shown)return;
  // Redrawing would pull a chart from under the pointer.
- shown=key;show();library();
+ shown=key;show();library();showPlaces();
 }
 async function act(action,body){try{render(await request('/workshop/'+action,body));poll()}catch(error){CC.toast(error.message,{kind:'error'})}}
 async function poll(){
@@ -243,9 +270,12 @@ function translate(){
  for(const e of document.querySelectorAll('[data-t]'))e.textContent=t()[e.dataset.t];
  const chosen=(document.querySelector('input[name=level]:checked')||{}).value||'normal';
  $('levels').replaceChildren(...Object.entries(t().levels).map(([key,[name,hint]])=>{const input=CC.node('input',{type:'radio',name:'level',value:key});input.checked=key===chosen;return CC.node('label',null,input,CC.node('span',null,CC.node('b',null,name),CC.node('small',null,hint)))}));
- $('question').placeholder=t().question;$('answer').placeholder=t().answer;if(!data)$('fileName').textContent=t().drop;showData(info);shown='';if(state)render(state);showFound();controls();
+ $('question').placeholder=t().question;$('answer').placeholder=t().answer;if(!data)$('fileName').textContent=t().drop;showData(info);shown='';if(state)render(state);showPlaces();showFound();controls();
 }
 $('lang').onchange=translate;$('tabA').onclick=()=>chooseTab('abliterate');$('tabB').onclick=()=>chooseTab('lora');
+$('fromHub').onclick=()=>{source='hub';showPlaces()};$('fromComputer').onclick=()=>{source='computer';showPlaces()};
+for(const input of document.querySelectorAll('input[name=where]'))input.onchange=()=>{where=input.value;showPlaces()};
+$('browse').onclick=()=>checkFolder(null);$('path').onchange=()=>{if($('path').value.trim())checkFolder($('path').value.trim())};
 $('model').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>findModels($('model').value.trim()),400)};
 $('strength').oninput=()=>{$('strengthOut').textContent=Number($('strength').value).toFixed(1)};$('epochs').oninput=()=>{$('epochsOut').textContent=$('epochs').value};
 $('file').onchange=()=>{readFile($('file').files[0]);$('file').value=''};
@@ -258,12 +288,13 @@ $('addPair').onclick=async()=>{
 $('clearData').onclick=()=>{data='';pairs=[];info=null;$('fileName').textContent=t().drop;showData(null)};
 $('start').onclick=async()=>{
  $('formError').textContent='';if(tab==='lora'&&!data){$('formError').textContent=t().needData;return}
+ if(tab==='abliterate'&&source==='computer'&&!$('path').value.trim()){$('formError').textContent=t().needFolder;return}
  sending=true;controls();
  try{const next=await request('/workshop/start',payload());render(next);CC.watchWorkshop(next.job.id);poll();if($('job').getBoundingClientRect().top<0||innerWidth<=820)$('job').scrollIntoView({behavior:'smooth'})}
  catch(error){$('formError').textContent=error.message}finally{sending=false;controls()}
 };
 function begin(){
- chooseTab('abliterate');translate();CC.files(list=>readFile(list[0]));poll();findModels('');addEventListener('resize',()=>{if(state)render(state)});
+ chooseTab('abliterate');translate();CC.files(list=>readFile(list[0]));poll();findModels('');lookAround();addEventListener('resize',()=>{if(state)render(state)});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',begin);else begin();

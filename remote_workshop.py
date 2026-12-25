@@ -1,4 +1,4 @@
-"""Model workshop on the Kaggle session: abliteration and LoRA fine-tuning.
+"""Model workshop on the Kaggle session or this computer: abliteration and LoRA fine-tuning.
 
 Runs as its own process beside the notebook kernel (python remote_workshop.py
 <run folder>), so a job of hours survives a closed page, a restarted app and a
@@ -25,6 +25,7 @@ import io
 import json
 import math
 import os
+import platform
 import random
 import re
 import shutil
@@ -36,7 +37,8 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-WORK = '/kaggle/temp/cc-workshop'
+# local_workshop.py sets this when the job runs on the user's own computer.
+WORK = os.environ.get('CC_WORKSHOP_ROOT') or '/kaggle/temp/cc-workshop'
 MODELS = WORK + '/models'
 ENVIRONMENT = WORK + '/env'
 HF = 'https://huggingface.co'
@@ -83,6 +85,22 @@ def layer_key(name):
 def last_number(text):
     numbers = re.findall(r'-?\d+(?:\.\d+)?', text.replace(',', ''))
     return float(numbers[-1]) if numbers else None
+
+
+def local_plan(half, device, memory):
+    """How a model of `half` bytes in half precision runs on this computer: 'half', '4bit'
+    or None. `memory` is the graphics card's; on Apple and without a card the computer's."""
+    if device == 'cuda':
+        return 'half' if half * 1.1 + 1.5e9 <= memory else '4bit' if half * .32 + 2e9 <= memory else None
+    return 'half' if half * 1.1 + 4e9 <= memory * (.75 if device == 'mps' else 1) else None
+
+
+def converter_asset(name, system=sys.platform, cpu=None):
+    """Whether a llama.cpp release file is the plain build for this computer."""
+    cpu = (cpu or platform.machine()).lower()
+    cpu = 'arm64' if cpu in ('arm64', 'aarch64') else 'x64'
+    wanted = {'win32': 'win-cpu-' + cpu, 'darwin': 'macos-' + cpu}.get(system, 'ubuntu-' + cpu)
+    return re.search(r'bin-%s\.(zip|tar\.gz)$' % wanted, name) is not None
 
 
 def lora_targets(names):
@@ -177,6 +195,7 @@ class Job:
         self.events = open(os.path.join(folder, 'events.jsonl'), 'a', encoding='utf-8')
         self.model = self.tok = None
         self.hooks = []
+        self.local = self.config.get('where') == 'local'
 
     # ---- Reporting ----
     def emit(self, kind, **fields):
@@ -190,8 +209,8 @@ class Job:
     def finish_early(self):
         return os.path.exists(os.path.join(self.folder, 'finish'))
 
-    def shell(self, command, message, timeout=3600):
-        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=timeout)
+    def shell(self, command, message, timeout=3600, env=None):
+        result = subprocess.run(command, shell=isinstance(command, str), capture_output=True, text=True, errors='replace', timeout=timeout, env=env)
         if result.returncode:
             print((result.stdout + result.stderr)[-3000:], flush=True)
             raise RuntimeError(message)
@@ -200,6 +219,10 @@ class Job:
     # ---- Model ----
     def install(self):
         """Newer libraries in their own environment: the image models pin older ones."""
+        if self.local:  # local_workshop.py made the environment
+            import certifi
+            os.environ.setdefault('SSL_CERT_FILE', certifi.where())
+            return
         if os.path.realpath(sys.prefix) == os.path.realpath(ENVIRONMENT):
             return
         python = os.path.join(ENVIRONMENT, 'bin', 'python')
@@ -214,13 +237,25 @@ class Job:
         os.execv(python, [python, os.path.abspath(__file__), self.folder])
 
     def fetch(self):
+        if self.config.get('path'):
+            # A model the user already has: read it where it is, never write there.
+            self.repo, self.source = self.config['model'], self.config['path']
+            self.bytes = sum(map(os.path.getsize, self.weight_files()))
+            self.room(2.5)
+            self.emit('model', repo=self.repo, bytes=self.bytes)
+            return self.read_limits()
         self.phase('download', '正在查找模型', 0)
         self.repo, self.bytes = find_repo(self.config['model'])
-        if self.bytes > MAX_WEIGHT_BYTES:
+        if self.local:
+            self.room(3.5)
+        elif self.bytes > MAX_WEIGHT_BYTES:
             raise UserError('%s 的原始权重有 %.0f GB，会话的磁盘放不下原版、转换后和量化后的三份文件。请选 14B 及以下的模型。' % (self.repo, self.bytes / 1e9))
         self.emit('model', repo=self.repo, bytes=self.bytes)
-        self.source = os.path.join(WORK, 'source')
-        shutil.rmtree(self.source, ignore_errors=True)
+        if self.local:  # kept, so that another try needs no second download
+            self.source = os.path.join(WORK, 'originals', self.repo.replace('/', '--'))
+        else:
+            self.source = os.path.join(WORK, 'source')
+            shutil.rmtree(self.source, ignore_errors=True)
         import threading
         from huggingface_hub import snapshot_download
         done = threading.Event()
@@ -237,7 +272,14 @@ class Job:
         finally:
             done.set()
             thread.join()
-        with open(self.source + '/config.json') as handle:
+        self.read_limits()
+
+    def room(self, times):
+        if shutil.disk_usage(WORK).free < times * self.bytes:
+            raise UserError('磁盘空间不够：处理 %s 需要约 %.0f GB 可用空间。' % (self.repo, times * self.bytes / 1e9))
+
+    def read_limits(self):
+        with open(os.path.join(self.source, 'config.json'), encoding='utf-8') as handle:
             info = json.load(handle)
         self.limits = info.get('text_config') or info
 
@@ -251,11 +293,14 @@ class Job:
         self.tok.padding_side = 'left'
         if self.tok.pad_token_id is None:
             self.tok.pad_token = self.tok.eos_token
-        for dtype in (torch.float16, torch.bfloat16):
-            options = {'dtype': dtype, 'device_map': 'auto'}
+        kinds, place = (torch.float16, torch.bfloat16), 'auto'
+        if self.local:
+            four_bit, kinds, place = self.fit()
+        for dtype in kinds:
+            options = {'dtype': dtype, 'device_map': place}
             if four_bit:
                 options['quantization_config'] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
-                if self.bytes < 20e9:
+                if not self.local and self.bytes < 20e9:
                     options['device_map'] = {'': 0}  # one card: no transfers between layers
             self.model = AutoModelForCausalLM.from_pretrained(self.source, **options).eval()
             with torch.no_grad():
@@ -265,14 +310,29 @@ class Job:
                     return
             # Some models (Gemma 3) overflow in half precision; T4 runs bfloat16, only slower.
             self.unload()
-        raise RuntimeError('模型在这个会话上无法正常计算。')
+        raise RuntimeError('这个模型在这里无法正常计算。')
+
+    def fit(self):
+        """(4 bits?, number formats to try, device map) for this computer."""
+        import torch
+        device = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
+        cards = [torch.cuda.get_device_properties(i).total_memory for i in range(torch.cuda.device_count())] if device == 'cuda' else []
+        memory, half = sum(cards) or self.config['memory'], self.config.get('half') or self.bytes
+        plan = local_plan(half, device, memory)
+        print('device', device, 'memory', memory, 'plan', plan, flush=True)
+        if plan is None:
+            raise UserError('这台电脑的%s有 %.0f GB，放不下这个模型。请选小一点的模型，或改用 Kaggle。' % ('显存' if cards else '内存', memory / 2 ** 30))
+        self.emit('device', device=device, name=torch.cuda.get_device_name(0) if cards else None, plan=plan)
+        kinds = (torch.bfloat16, torch.float32) if device == 'cpu' else (torch.float16, torch.bfloat16)
+        return plan == '4bit', kinds, 'auto' if len(cards) > 1 else {'': 0} if cards else {'': device}
 
     def unload(self):
         import torch
         self.clear()
         self.model = None
         gc.collect()
-        torch.cuda.empty_cache()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
     def render(self, messages, open_reply):
         try:
@@ -585,19 +645,24 @@ class Job:
         self.bake(edit, len(deltas), exact=True)
 
     # ---- Writing the result ----
+    def weight_files(self):
+        return sorted(p for p in glob.glob(glob.escape(self.source) + '/*.safetensors') if not os.path.basename(p).startswith('consolidated'))
+
     def weight_names(self):
         from safetensors import safe_open
         names = []
-        for path in sorted(glob.glob(self.source + '/*.safetensors')):
+        for path in self.weight_files():
             with safe_open(path, 'pt') as handle:
                 names += list(handle.keys())
         return names
 
     def bake(self, edit, expected, exact=False):
-        """Apply edit(name, tensor) to the original weights, one file at a time."""
+        """Apply edit(name, tensor) to the original weights, one file at a time. On the user's
+        computer the result goes to a folder of its own and the original stays as it is."""
         from safetensors import safe_open
         from safetensors.torch import save_file
-        files = sorted(glob.glob(self.source + '/*.safetensors'))
+        files, target = self.weight_files(), os.path.join(WORK, 'source')
+        os.makedirs(target, exist_ok=True)
         changed = 0
         for index, path in enumerate(files):
             self.phase('bake', '正在写入权重', round(100 * index / len(files)))
@@ -609,34 +674,65 @@ class Job:
                     new = edit(name, tensor)
                     changed += new is not None
                     tensors[name] = (tensor if new is None else new).contiguous()
-            save_file(tensors, path + '.new', metadata=meta or {'format': 'pt'})
-            os.replace(path + '.new', path)
+            out = os.path.join(target, os.path.basename(path))
+            save_file(tensors, out + '.new', metadata=meta or {'format': 'pt'})
+            os.replace(out + '.new', out)
+        if os.path.realpath(target) != os.path.realpath(self.source):
+            for name in os.listdir(self.source):
+                if name.endswith(('.json', '.txt', '.model', '.jinja')):
+                    shutil.copyfile(os.path.join(self.source, name), os.path.join(target, name))
+            self.source = target
         # A name that does not match would silently leave the original model.
         if changed < expected or exact and changed != expected:
             raise RuntimeError('只改到 %d 个权重，应为 %d 个，结果不可用。' % (changed, expected))
+
+    def beside(self, path):
+        """Environment in which a program finds the libraries next to it."""
+        folder = os.path.dirname(path)
+        return dict(os.environ, LD_LIBRARY_PATH=folder, DYLD_LIBRARY_PATH=folder)
+
+    def converter(self, tools):
+        """llama.cpp's conversion script."""
+        folder = os.path.join(tools, 'llama.cpp')
+        if not os.path.isdir(folder):
+            if self.local:  # git may not be installed
+                partial = tools + '/partial'
+                shutil.rmtree(partial, ignore_errors=True)
+                try:
+                    zipfile.ZipFile(io.BytesIO(download('https://codeload.github.com/ggml-org/llama.cpp/zip/refs/heads/master', 300))).extractall(partial)
+                except (OSError, zipfile.BadZipFile):
+                    raise RuntimeError('下载转换工具失败，请检查能否访问 GitHub 后重试。') from None
+                os.replace(os.path.join(partial, os.listdir(partial)[0]), folder)
+            else:
+                self.shell(['git', 'clone', '-q', '--depth', '1', 'https://github.com/ggml-org/llama.cpp', folder], '下载转换工具失败')
+        return os.path.join(folder, 'convert_hf_to_gguf.py')
 
     def quantizer(self, tools):
         """llama-quantize: the published build, or compiled here when that does not run."""
         compiled = tools + '/llama.cpp/build/bin/llama-quantize'
         if os.path.exists(compiled):
             return compiled
+        bundled = [p for p in glob.glob(glob.escape(tools + '/bin') + '/**/*', recursive=True) if os.path.basename(p) in ('llama-quantize', 'llama-quantize.exe')]
+        if self.local and bundled:
+            return bundled[0]
         try:
             # Several releases: the newest one may still be uploading its files.
             releases = json.loads(download('https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=8'))
             asset = next(a for release in releases for a in release['assets']
-                         if re.search(r'bin-ubuntu-x64\.(zip|tar\.gz)$', a['name']) and a.get('state') == 'uploaded')
+                         if converter_asset(a['name']) and a.get('state') == 'uploaded')
             raw, target = io.BytesIO(download(asset['browser_download_url'], 300)), os.path.join(tools, 'bin')
             if asset['name'].endswith('.zip'):
                 zipfile.ZipFile(raw).extractall(target)
             else:
                 tarfile.open(fileobj=raw).extractall(target, filter='data')
-            path = glob.glob(target + '/**/llama-quantize', recursive=True)[0]
+            path = next(p for p in glob.glob(glob.escape(target) + '/**/*', recursive=True) if os.path.basename(p) in ('llama-quantize', 'llama-quantize.exe'))
             os.chmod(path, 0o755)
-            command = 'LD_LIBRARY_PATH=%s %s' % (os.path.dirname(path), path)
-            if 'Q4_K_M' in subprocess.run(command + ' --help', shell=True, capture_output=True, text=True, timeout=60).stdout:
-                return command
+            if 'Q4_K_M' in subprocess.run([path, '--help'], capture_output=True, text=True, errors='replace', timeout=60, env=self.beside(path)).stdout:
+                return path
         except Exception as error:
             print('prebuilt quantizer unavailable:', type(error).__name__, error, flush=True)
+        if self.local:
+            raise RuntimeError('下载量化工具失败，请检查能否访问 GitHub 后重试。')
         self.phase('convert', '正在编译量化工具（约 5 分钟）')
         self.shell('cd %s/llama.cpp && cmake -B build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release && cmake --build build --target llama-quantize -j4' % tools, '编译量化工具失败')
         return compiled
@@ -645,23 +741,25 @@ class Job:
         self.phase('convert', '正在转换为 GGUF')
         tools = os.path.join(WORK, 'tools')
         os.makedirs(tools, exist_ok=True)
-        os.makedirs(MODELS, exist_ok=True)
-        if not os.path.isdir(tools + '/llama.cpp'):
-            self.shell('git clone -q --depth 1 https://github.com/ggml-org/llama.cpp %s/llama.cpp' % tools, '下载转换工具失败')
+        script, models = self.converter(tools), self.config.get('models') or MODELS
+        os.makedirs(models, exist_ok=True)
         slug, quant = self.config['slug'], self.config['quant']
-        middle, final = os.path.join(WORK, 'middle.gguf'), os.path.join(MODELS, slug + '.gguf')
-        self.shell('%s %s/llama.cpp/convert_hf_to_gguf.py %s --outtype %s --outfile %s' % (sys.executable, tools, self.source, 'q8_0' if quant == 'Q8_0' else 'f16', middle),
+        middle, final = os.path.join(WORK, 'middle.gguf'), os.path.join(models, slug + '.gguf')
+        self.shell([sys.executable, script, self.source, '--outtype', 'q8_0' if quant == 'Q8_0' else 'f16', '--outfile', middle],
                    '这个模型的结构暂时无法转换为 GGUF')
         shutil.rmtree(self.source, ignore_errors=True)
         if quant == 'Q8_0':
-            os.replace(middle, final)
+            shutil.move(middle, final)
         else:
             command = self.quantizer(tools)
             self.phase('quantize', '正在量化为 %s（约 5–10 分钟）' % quant)
-            self.shell('%s %s %s %s' % (command, middle, final, quant), '量化失败')
+            self.shell([command, middle, final + '.partial', quant], '量化失败', env=self.beside(command))
+            os.replace(final + '.partial', final)
             os.remove(middle)
         info = {'slug': slug, 'base': self.repo, 'kind': self.config['kind'], 'quant': quant, 'bytes': os.path.getsize(final),
                 'config': {k: self.limits.get(k) for k in ('num_hidden_layers', 'num_attention_heads', 'num_key_value_heads', 'head_dim', 'hidden_size', 'max_position_embeddings', 'layer_types')}}
+        if self.local:
+            return dict(info, file=final)
         with open(os.path.join(MODELS, slug + '.json'), 'w', encoding='utf-8') as handle:
             json.dump(info, handle, ensure_ascii=False)
         return info
@@ -684,12 +782,14 @@ class Job:
             traceback.print_exc()
             text = str(error)
             if 'out of memory' in text.lower():
-                text = '显存不够。请换小一点的模型，或把最大长度调小。'
+                text = '内存不够。请换小一点的模型，或关掉其他程序再试。' if self.local else '显存不够。请换小一点的模型，或把最大长度调小。'
             elif not isinstance(error, RuntimeError) or 'http' in text.lower() or len(text) > 200:
                 text = '运行出错（%s）。' % type(error).__name__
             self.emit('error', message=text)
         finally:
             shutil.rmtree(os.path.join(WORK, 'source'), ignore_errors=True)
+            if self.local and os.path.exists(os.path.join(WORK, 'middle.gguf')):
+                os.remove(os.path.join(WORK, 'middle.gguf'))
 
 
 if __name__ == '__main__':

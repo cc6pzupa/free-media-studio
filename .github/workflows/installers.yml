@@ -231,7 +231,9 @@ jobs:
 
   release:
     needs: [build, android]
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    # Runs without the Apple Silicon build too (its runners are often unavailable); the first
+    # step insists on the others. Re-running the failed jobs later adds the missing files.
+    if: always() && needs.android.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -249,6 +251,10 @@ jobs:
           REQUESTED_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
+          for kind in windows-x64-setup.exe macos-intel.dmg macos-intel.pkg linux-amd64.deb linux-x86_64.rpm android.apk; do
+            compgen -G "release/*-$kind" > /dev/null || { echo "::error::Missing installer: $kind"; exit 1; }
+          done
+          missing='> Apple Silicon（M 芯片）安装包稍后补上。The Apple Silicon package will be added later.'
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             tag=$GITHUB_REF_NAME; flags=(--verify-tag)
           else
@@ -256,7 +262,19 @@ jobs:
             tag=$REQUESTED_TAG; flags=(--target "$GITHUB_SHA")
             if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then echo "::error::Invalid release tag: $tag"; exit 1; fi
           fi
+          if gh release view "$tag" > /dev/null 2>&1; then
+            # A later attempt of this run: only add what was missing.
+            compgen -G 'release/*-macos-arm64.*' > /dev/null || { echo 'Nothing to add.'; exit 0; }
+            gh release upload "$tag" release/*macos-arm64*
+            gh release view "$tag" --json body --jq .body | grep -vF "$missing" > notes.md
+            gh release edit "$tag" --notes-file notes.md
+            exit 0
+          fi
+          cp packaging/release-notes.md notes.md
+          if ! compgen -G 'release/*-macos-arm64.*' > /dev/null; then
+            printf '%s\n\n' "$missing" | cat - packaging/release-notes.md > notes.md
+          fi
           # Tags such as v0.10.0-rc.1 are previews: publish them as prereleases.
           if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$tag" release/* "${flags[@]}" --title "CC Media Studio $tag" \
-            --notes-file packaging/release-notes.md --generate-notes
+            --notes-file notes.md --generate-notes

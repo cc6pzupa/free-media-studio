@@ -93,7 +93,9 @@ def local_plan(half, device, memory):
     or None. `memory` is the graphics card's; on Apple and without a card the computer's."""
     if device == 'cuda':
         return 'half' if half * 1.1 + 1.5e9 <= memory else '4bit' if half * .32 + 2e9 <= memory else None
-    return 'half' if half * 1.1 + 4e9 <= memory * (.75 if device == 'mps' else 1) else None
+    if device == 'mps':  # the graphics part may use about 70 %; the rest stays for the system
+        return 'half' if half * 1.1 + 2e9 <= memory * .7 else None
+    return 'half' if half * 1.1 + 4e9 <= memory else None
 
 
 def converter_asset(name, system=sys.platform, cpu=None):

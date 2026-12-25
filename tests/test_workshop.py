@@ -420,6 +420,7 @@ class ComputerTests(unittest.TestCase):
     def test_what_fits(self):
         plan = remote_workshop.local_plan
         self.assertEqual([plan(16e9, 'cuda', memory * 1e9) for memory in (24, 8, 6)], ['half', '4bit', None])
+        self.assertEqual([plan(1.5e9, 'mps', 7.5e9), plan(8e9, 'mps', 8.6e9)], ['half', None])
         self.assertEqual([plan(16e9, 'mps', 32e9), plan(16e9, 'mps', 24e9), plan(16e9, 'cpu', 24e9)], ['half', None, 'half'])
 
     def test_converter_files(self):

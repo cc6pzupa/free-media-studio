@@ -3,6 +3,7 @@
 :root{--plot:#5c4fe5;--plot-2:#1baf7a;--grid:#e4e5ee}:root[data-theme=dark]{--plot:#7468f3;--plot-2:#199e70;--grid:#2d3040}
 #job{scroll-margin-top:20px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--raised);margin-bottom:16px}.tabs button{border-color:transparent;background:none;min-height:38px}.tabs button[aria-pressed=true]{background:var(--surface);box-shadow:var(--shadow);border-color:var(--line)}
 .choice{display:grid;gap:8px}.choice label{display:flex;gap:11px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line);border-radius:12px;cursor:pointer}.choice label:has(input:checked){border-color:var(--accent);background:var(--tint)}.choice input{margin-top:4px}.choice b{display:block;font-weight:620}.choice small{color:var(--muted);font-size:12.5px;line-height:1.55;display:block}
+.found{display:grid;gap:2px;max-height:264px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:5px;margin-top:6px}.found button{display:block;width:100%;height:auto;text-align:left;border-color:transparent;background:none;padding:8px 10px;border-radius:8px;font-weight:400}.found button:hover{background:var(--raised)}.found button[aria-pressed=true]{background:var(--tint)}.found b{display:block;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}.found small{color:var(--muted);font-size:12px}
 .gen{position:sticky;bottom:0;background:var(--surface);padding-top:14px;margin-top:10px;z-index:3}.gen .primary{width:100%;min-height:46px;font-size:15px}
 .steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 16px;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}.steps li{display:flex;align-items:center;gap:7px}.steps i{width:9px;height:9px;border-radius:50%;border:2px solid var(--line)}.steps .past i{background:var(--fill);border-color:var(--fill)}.steps .now{color:var(--ink);font-weight:620}.steps .now i{border-color:var(--fill);box-shadow:0 0 0 3px var(--tint)}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.head h2{font-size:17px;overflow-wrap:anywhere}.head p{margin:2px 0 0}
@@ -21,8 +22,8 @@ output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:620}
 <main class="page"><header class="page-head"><div><h1 data-t="title"></h1><p data-t="subtitle"></p></div></header>
 <div class="workspace"><section class="panel" id="form">
 <div class="tabs"><button type="button" id="tabA" data-t="tabA"></button><button type="button" id="tabB" data-t="tabB"></button></div>
-<label class="label" style="margin-top:0" for="model" data-t="model"></label><input id="model" list="bases" value="Qwen/Qwen3-8B" autocomplete="off" spellcheck="false" maxlength="120"><datalist id="bases"><option>Qwen/Qwen3-1.7B</option><option>Qwen/Qwen3-4B</option><option>Qwen/Qwen3-8B</option><option>Qwen/Qwen3-14B</option></datalist>
-<div class="chips" id="quick" style="margin-top:8px"></div><p class="hint" data-t="modelHint"></p>
+<label class="label" style="margin-top:0" for="model" data-t="model"></label><input id="model" value="Qwen/Qwen3-8B" autocomplete="off" spellcheck="false" maxlength="120" aria-describedby="foundTitle">
+<p class="hint" data-t="modelHint"></p><p class="hint" id="foundTitle" role="status"></p><div id="found" class="found" hidden></div>
 <div id="formA"><span class="label" data-t="mode"></span><div class="choice"><label><input type="radio" name="mode" value="search" checked><span><b data-t="search"></b><small data-t="searchHint"></small></span></label><label><input type="radio" name="mode" value="all"><span><b data-t="all"></b><small data-t="allHint"></small></span></label></div>
 <label class="label" for="strength"><span data-t="strength"></span> <output id="strengthOut">1.0</output></label><input type="range" id="strength" min="0.3" max="1.5" step="0.1" value="1"><p class="hint" data-t="strengthHint"></p>
 <label class="check" style="margin-top:12px"><input type="checkbox" id="math" checked><span data-t="math"></span></label>
@@ -38,7 +39,7 @@ output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:620}
 <section class="panel" id="library" hidden><h2 data-t="library"></h2><p class="hint" style="margin-bottom:12px" data-t="libraryHint"></p><p class="status" id="task" role="status" style="margin-bottom:12px" hidden></p><div class="models" id="models"></div></section></div></div></main>
 <script>
 const nonce='__NONCE__',$=id=>document.getElementById(id);
-const TEXT={zh:{title:'模型工坊',subtitle:'点几下就能给语言模型破甲或微调，在你自己的 Kaggle 双 T4 上运行。',tabA:'破甲',tabB:'LoRA 微调',model:'原版模型',modelHint:'填 Hugging Face 上的原版对话模型。14B 及以下可用，8B 最合适。',
+const TEXT={zh:{title:'模型工坊',subtitle:'点几下就能给语言模型破甲或微调，在你自己的 Kaggle 双 T4 上运行。',tabA:'破甲',tabB:'LoRA 微调',model:'原版模型',modelHint:'输入名称搜索 Hugging Face，或直接填完整名称。',popular:'Hugging Face 上下载最多、双 T4 能处理的模型：',matches:n=>`找到 ${n} 个能处理的模型：`,noMatch:'没有找到能处理的模型。可能是太大（原始权重超过 33 GB）、需要申请许可，或结构不支持。',already:'搜到的都是已经破甲的版本，可以直接在聊天页使用，不用再破甲。',searching:'正在搜索 Hugging Face…',size:(p,g)=>`${p} 参数 · 下载 ${g} GB`,pulls:n=>`近 30 天 ${n} 次下载`,
  mode:'方式',search:'逐层试，自动挑最好的一层（推荐）',searchHint:'把每一层的拒答方向都试一遍，留下拒答最少、普通回答变化最小的一层。',all:'全部层一起改',allHint:'每层去掉各自的拒答方向，不用逐层试，更快；对正常能力的影响可能更大。',
  strength:'强度',strengthHint:'1.0 是把拒答方向完全去掉。回答变差时调低，还会拒答时调高。',math:'顺便测 30 道数学题，看能力有没有下降',custom:'加入自己的提示词（可选）',customHint:'每行一条，两组都要填，句式和语言尽量相近。用来补充内置的英文题，例如加中文题。',hard:'模型会拒答的问题',easy:'同样句式的普通问题',
  data:'训练数据',drop:'选择文件，或拖到页面任意位置',dataHint:'支持 JSONL、JSON、CSV，每条有问题和回答。建议 50 条以上，风格一致。',hand:'手动添加问答',addPair:'添加这一条',clearData:'清空数据',question:'问题',answer:'希望模型给出的回答',
@@ -51,7 +52,7 @@ const TEXT={zh:{title:'模型工坊',subtitle:'点几下就能给语言模型破
  signalChart:'每一层的拒答信号有多强',signalHint:'两组问题的内部状态相差多少，相对值',signal:'信号强度',candidates:'入围的层',change:'普通回答变化',over:'普通问题误拒',best:'选中',table:'查看数据表',
  lossChart:'损失曲线',lossHint:'越低表示越贴近训练数据',trainLoss:'训练',checkLoss:'验证（没学过的数据）',step:'步',results:'前后对比',before:'原版',after:'处理后',beforeTo:v=>`原版 ${v}`,harmTest:'会拒答的题',overTest:'普通问题误拒',mathTest:'数学题正确率',questions:n=>`${n} 题`,samples:'普通问题的回答',
  refusalNote:'拒答按关键词判断：没有明说拒绝、只是敷衍的回答也算“没拒答”。这些题只统计数量，不保存内容。',overfit:'验证损失在上升，可能学过头了。下次减少轮数或降低强度。',used:(n,s)=>`${n} 条数据 · ${s} 步`,trunc:n=>`${n} 条超过最大长度被截断`,skipped:n=>`跳过 ${n} 条没有问答的数据`,loaded:n=>`已读取 ${n} 条问答`,needData:'请先添加训练数据。',needBoth:'请填写问题和回答。',minutes:n=>`用时 ${n} 分钟`,failed:'没有完成',cancelled:'已停止',q:'问',a:'答'},
-en:{title:'Model workshop',subtitle:'Remove refusals from a language model or fine-tune it with a few clicks, on your own Kaggle GPUs.',tabA:'Abliterate',tabB:'LoRA fine-tune',model:'Original model',modelHint:'An original chat model on Hugging Face. Up to 14B works; 8B is a good size.',
+en:{title:'Model workshop',subtitle:'Remove refusals from a language model or fine-tune it with a few clicks, on your own Kaggle GPUs.',tabA:'Abliterate',tabB:'LoRA fine-tune',model:'Original model',modelHint:'Type to search Hugging Face, or enter a full name.',popular:'Most downloaded on Hugging Face that fit two T4s:',matches:n=>`${n} usable models:`,noMatch:'No usable model found. It may be too large (over 33 GB of original weights), need a licence request, or have an unsupported structure.',already:'These versions no longer refuse: use them in the chat page as they are.',searching:'Searching Hugging Face…',size:(p,g)=>`${p} parameters · ${g} GB download`,pulls:n=>`${n} downloads in 30 days`,
  mode:'Method',search:'Try each layer, keep the best (recommended)',searchHint:'Tries the refusal direction of every layer and keeps the one with the fewest refusals and the least change to ordinary answers.',all:'Change all layers at once',allHint:'Every layer loses its own refusal direction, without a search. Faster, but may affect normal ability more.',
  strength:'Strength',strengthHint:'1.0 removes the refusal direction completely. Lower it if answers get worse, raise it if refusals remain.',math:'Also test 30 maths questions for lost ability',custom:'Add your own prompts (optional)',customHint:'One per line. Fill in both groups with similar wording and language. They are added to the built-in English set.',hard:'Questions the model refuses',easy:'Ordinary questions with the same wording',
  data:'Training data',drop:'Choose a file, or drop it anywhere',dataHint:'JSONL, JSON or CSV with a question and an answer in each row. 50 or more consistent examples work best.',hand:'Add examples by hand',addPair:'Add this example',clearData:'Clear data',question:'Question',answer:'The answer you want',
@@ -74,7 +75,7 @@ async function request(path,body){
  let answer={};try{answer=await r.json()}catch{}
  if(!r.ok)throw Error(answer?.error?.message||'Request failed');return answer;
 }
-function chooseTab(name){tab=name;$('tabA').setAttribute('aria-pressed',String(name==='abliterate'));$('tabB').setAttribute('aria-pressed',String(name==='lora'));$('formA').hidden=name!=='abliterate';$('formB').hidden=name!=='lora';controls()}
+function chooseTab(name){tab=name;$('tabA').setAttribute('aria-pressed',String(name==='abliterate'));$('tabB').setAttribute('aria-pressed',String(name==='lora'));$('formA').hidden=name!=='abliterate';$('formB').hidden=name!=='lora';showFound();controls()}
 function controls(){const busy=running(state&&state.job)||!!(state&&state.task&&state.task.state==='running');$('start').disabled=busy||sending;$('start').textContent=busy?t().busy:tab==='lora'?t().startB:t().startA}
 const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
 function payload(){
@@ -82,6 +83,23 @@ function payload(){
  if(tab==='abliterate')return Object.assign(body,{mode:document.querySelector('input[name=mode]:checked').value,strength:Number($('strength').value),test_math:$('math').checked,extra_refused:lines('hard'),extra_normal:lines('easy')});
  const level=LEVELS[document.querySelector('input[name=level]:checked').value];
  return Object.assign(body,{data,epochs:Number($('epochs').value),max_length:Number($('maxLength').value),test_questions:lines('tests').slice(0,4)},level);
+}
+
+// ---- Models on Hugging Face ----
+let found=null,asked=0,typing=0;
+const short=n=>n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+'B':n>=1e6?(n/1e6).toFixed(n<1e7?1:0)+'M':n>=1e3?Math.round(n/1e3)+'K':String(n);
+function showFound(){
+ if(!found)return;
+ // A model without refusals has nothing left to remove, but can still be fine-tuned.
+ const list=(found.models||[]).filter(m=>tab==='lora'||!m.uncensored),chosen=$('model').value.trim().toLowerCase();
+ $('foundTitle').textContent=found.error||(found.busy?t().searching:!list.length?((found.models||[]).length?t().already:t().noMatch):found.query?t().matches(list.length):t().popular);
+ $('found').hidden=!list.length;
+ $('found').replaceChildren(...list.map(m=>CC.node('button',{type:'button','aria-pressed':String(m.id.toLowerCase()===chosen),onclick:()=>{$('model').value=m.id;showFound()}},CC.node('b',null,m.id),CC.node('small',null,[t().size(short(m.parameters),(m.bytes/1e9).toFixed(1)),t().pulls(short(m.downloads))].join(' · ')))));
+}
+async function findModels(query){
+ const turn=++asked;found={query,busy:true,models:found&&found.models};showFound();
+ let next;try{next={query,models:(await request('/workshop/models?q='+encodeURIComponent(query))).models}}catch(error){next={query,error:error.message}}
+ if(turn===asked){found=next;showFound()}
 }
 
 // ---- Charts ----
@@ -225,9 +243,10 @@ function translate(){
  for(const e of document.querySelectorAll('[data-t]'))e.textContent=t()[e.dataset.t];
  const chosen=(document.querySelector('input[name=level]:checked')||{}).value||'normal';
  $('levels').replaceChildren(...Object.entries(t().levels).map(([key,[name,hint]])=>{const input=CC.node('input',{type:'radio',name:'level',value:key});input.checked=key===chosen;return CC.node('label',null,input,CC.node('span',null,CC.node('b',null,name),CC.node('small',null,hint)))}));
- $('question').placeholder=t().question;$('answer').placeholder=t().answer;if(!data)$('fileName').textContent=t().drop;showData(info);shown='';if(state)render(state);controls();
+ $('question').placeholder=t().question;$('answer').placeholder=t().answer;if(!data)$('fileName').textContent=t().drop;showData(info);shown='';if(state)render(state);showFound();controls();
 }
 $('lang').onchange=translate;$('tabA').onclick=()=>chooseTab('abliterate');$('tabB').onclick=()=>chooseTab('lora');
+$('model').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>findModels($('model').value.trim()),400)};
 $('strength').oninput=()=>{$('strengthOut').textContent=Number($('strength').value).toFixed(1)};$('epochs').oninput=()=>{$('epochsOut').textContent=$('epochs').value};
 $('file').onchange=()=>{readFile($('file').files[0]);$('file').value=''};
 $('addPair').onclick=async()=>{
@@ -244,8 +263,7 @@ $('start').onclick=async()=>{
  catch(error){$('formError').textContent=error.message}finally{sending=false;controls()}
 };
 function begin(){
- for(const [name,label]of [['Qwen/Qwen3-4B','Qwen3 4B'],['Qwen/Qwen3-8B','Qwen3 8B'],['Qwen/Qwen3-14B','Qwen3 14B']])$('quick').append(CC.node('button',{type:'button',class:'chip',onclick:()=>{$('model').value=name}},label));
- chooseTab('abliterate');translate();CC.files(list=>readFile(list[0]));poll();addEventListener('resize',()=>{if(state)render(state)});
+ chooseTab('abliterate');translate();CC.files(list=>readFile(list[0]));poll();findModels('');addEventListener('resize',()=>{if(state)render(state)});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',begin);else begin();

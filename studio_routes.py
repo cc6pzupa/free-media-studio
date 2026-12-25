@@ -5,6 +5,7 @@ GET  /activity            the running job, for the progress pill on every page
 GET  /chats, /chats/<id>  saved conversations
 POST /chats, /chats/<id>/delete
 GET  /workshop            the model workshop's job and finished models
+GET  /workshop/models     original models on Hugging Face the workshop can use
 POST /workshop/<action>   start, stop, keep, forget; check looks at training data
 POST /files/extract       text of an attached document (raw body, X-File-Name)
 """
@@ -80,6 +81,16 @@ def handle_get(handler, path, ui_ok):
         return True
     if path == '/workshop':
         _workshop(handler, ui_ok, lambda client: client.workshop())
+        return True
+    if path == '/workshop/models':
+        if not ui_ok():
+            handler.send(401, {'error': {'message': '访问密钥无效'}})
+            return True
+        import model_search
+        try:
+            handler.send(200, {'models': model_search.search(parse_qs(urlsplit(handler.path).query).get('q', [''])[0])})
+        except RuntimeError as error:
+            handler.send(503, {'error': {'message': str(error)}})
         return True
     if path != '/activity' and path != '/chats' and not path.startswith('/chats/'):
         return False

@@ -31,3 +31,12 @@ test('fine-tuning form',()=>{
  element('model').value='m';element('quant').value='Q8_0';element('epochs').value='4';element('maxLength').value='1024';element('name').value='bot';
  assert.deepEqual(JSON.parse(run("tab='lora';data='x';JSON.stringify(payload())")),{kind:'lora',model:'m',quant:'Q8_0',name:'bot',data:'x',epochs:4,max_length:1024,test_questions:[],rank:32,rate:3e-4});
 });
+test('search results leave out models that no longer refuse, except for fine-tuning',()=>{
+ const {element,run}=page();
+ run("CC.node=(tag,attributes,...children)=>({attributes,children});found={query:'q',models:[{id:'a/b',parameters:8.2e9,bytes:16.4e9,downloads:1200000,uncensored:false},{id:'a/b-abliterated',parameters:8.2e9,bytes:16.4e9,downloads:5,uncensored:true}]}");
+ let rows;element('found').replaceChildren=(...list)=>{rows=list};
+ run("tab='abliterate';showFound()");assert.equal(rows.length,1);
+ rows[0].attributes.onclick();assert.equal(element('model').value,'a/b');assert.equal(rows[0].attributes['aria-pressed'],'true');
+ run("tab='lora';showFound()");assert.equal(rows.length,2);
+ run("found={query:'q',error:'offline'};showFound()");assert.equal(element('foundTitle').textContent,'offline');assert.equal(element('found').hidden,true);
+});

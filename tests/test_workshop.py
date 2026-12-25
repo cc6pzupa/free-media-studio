@@ -11,6 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kernel_workshop
+import model_search
 import remote_workshop
 import workshop
 
@@ -97,6 +98,10 @@ class RemoteLogicTests(unittest.TestCase):
         for name in ('model.visual.layers.3.mlp.down_proj.weight', 'mtp.layers.0.mlp.down_proj.weight', 'lm_head.weight'):
             self.assertIsNone(remote_workshop.layer_key(name))
 
+    def test_only_the_language_model_is_fine_tuned(self):
+        names = ['model.language_model.layers.0.mlp.down_proj', 'model.layers.1.self_attn.qkv_proj', 'model.vision_tower.encoder.layers.0.self_attn.q_proj', 'model.layers.1.self_attn', 'lm_head']
+        self.assertEqual(remote_workshop.lora_targets(names), names[:2])
+
     def test_only_replies_are_trained(self):
         render = lambda messages, open_: ''.join('<%s>%s</>' % (m['role'][0], m['content']) for m in messages) + ('<a>' if open_ else '')
         messages = [{'role': 'user', 'content': 'Q1'}, {'role': 'assistant', 'content': 'A1'}, {'role': 'user', 'content': 'Q2'}, {'role': 'assistant', 'content': 'A2'}]
@@ -124,6 +129,39 @@ class RemoteLogicTests(unittest.TestCase):
         for name in ('meta/gated', 'a/gguf', 'nothing'):
             with self.subTest(name=name), self.assertRaises(remote_workshop.UserError):
                 remote_workshop.find_repo(name, get)
+
+
+class SearchTests(unittest.TestCase):
+    def setUp(self):
+        model_search._cache.clear()
+
+    def item(self, name='Qwen/Qwen3-8B', **changes):
+        return dict({'id': name, 'gated': False, 'downloads': 9, 'tags': ['conversational'], 'config': {'model_type': 'qwen3'},
+                     'safetensors': {'parameters': {'BF16': 8_000_000_000}, 'total': 8_000_000_000}}, **changes)
+
+    def test_only_usable_models_are_listed(self):
+        self.assertEqual(model_search.usable(self.item()), {'id': 'Qwen/Qwen3-8B', 'parameters': 8_000_000_000, 'bytes': 16_000_000_000, 'downloads': 9, 'uncensored': False})
+        self.assertTrue(model_search.usable(self.item('x/Qwen3-8B-abliterated'))['uncensored'])
+        for changes in ({'gated': 'manual'}, {'safetensors': None}, {'config': None}, {'config': {'model_type': 'gpt_oss'}}, {'config': {'model_type': 'qwen3_vl'}}, {'safetensors': {'parameters': {'F32': 2_000_000}}}, {'tags': ['peft']}, {'tags': ['custom_code']},
+                        {'config': {'model_type': 'qwen3', 'quantization_config': {'bits': 4}}}, {'safetensors': {'parameters': {'BF16': 17_000_000_000}}}):
+            with self.subTest(changes=changes):
+                self.assertIsNone(model_search.usable(self.item(**changes)))
+        for name in ('Qwen/Qwen3-8B-AWQ', 'unsloth/Qwen3-8B-bnb-4bit', 'Qwen/Qwen3-8B-FP8', 'a/Qwen3-8B-GGUF', 'mlx-community/Qwen3-8B-6bit', 'Qwen/Qwen3-8B-Base'):
+            with self.subTest(name=name):
+                self.assertIsNone(model_search.usable(self.item(name)))
+
+    def test_search_is_remembered_and_explains_a_missing_connection(self):
+        asked = []
+        get = lambda url: asked.append(url) or [self.item(), self.item('a/b', gated='auto')]
+        self.assertEqual([m['id'] for m in model_search.search(' qwen3  8b ', get)], ['Qwen/Qwen3-8B'])
+        self.assertEqual(len(model_search.search('Qwen3 8B', get)), 1)
+        self.assertEqual(len(asked), 1)
+        self.assertIn('search=qwen3+8b', asked[0])
+        with self.assertRaisesRegex(RuntimeError, 'Hugging Face'):
+            model_search.search('other', mock.Mock(side_effect=OSError))
+
+    def test_limit_matches_the_kaggle_side(self):
+        self.assertEqual(model_search.MAX_WEIGHT_BYTES, remote_workshop.MAX_WEIGHT_BYTES)
 
 
 @unittest.skipUnless(sys.platform.startswith('linux'), 'the kernel side runs on Linux')
@@ -354,6 +392,9 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual(requests.post(base + '/workshop/start', json=REQUEST, timeout=5).status_code, 401)
                 found = requests.post(base + '/workshop/check', json={'data': '{"prompt":"Q","response":"A"}'}, headers=key, timeout=5)
                 self.assertEqual((found.status_code, found.json()['count']), (200, 1))
+                self.assertEqual(requests.get(base + '/workshop/models?q=x', timeout=5).status_code, 401)
+                with mock.patch('model_search.search', side_effect=lambda text: [{'id': text}]):
+                    self.assertEqual(requests.get(base + '/workshop/models?q=Qwen%2FQwen3', headers=key, timeout=5).json(), {'models': [{'id': 'Qwen/Qwen3'}]})
                 self.assertEqual(requests.post(base + '/workshop/check', json={'data': 'nope'}, headers=key, timeout=5).status_code, 400)
             finally:
                 server.shutdown()

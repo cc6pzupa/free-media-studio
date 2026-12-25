@@ -3,7 +3,8 @@
 所有生成都在你自己的 Kaggle 会话上进行，除下面注明的以外，功能都在 Kaggle 双 T4 上实测过。All generation runs on your own Kaggle session; unless noted below, features were tested on Kaggle dual T4.
 
 - **0.13.0：工坊搜索 Hugging Face**：列出并搜索所有能处理的模型（Qwen、Llama、Mistral、Gemma、Phi、GLM 等），不再只有三个 Qwen。
-- **0.13.0：本机破甲**：选电脑上的模型文件夹，或直接用自己的显卡运行，不需要 Kaggle。原模型不会被改动。目前只在 Linux 处理器上用 Qwen3-0.6B 完整实测过，NVIDIA 显卡、Windows 和 Mac 还没有实测。
+- **0.13.0：导入电脑上的模型**：选模型文件夹，自动传到自己的 Kaggle 私有数据集，再用双 T4 破甲或微调。同一个模型只传一次，上传不耗 GPU 额度，断网后接着传，原文件不会被改动。
+- **0.13.0：也可以在自己的电脑上破甲**，不需要 Kaggle。目前只在 Linux 处理器上用 Qwen3-0.6B 完整实测过，NVIDIA 显卡、Windows 和 Mac 还没有实测。
 - **0.12.0：模型工坊**：导航栏“工坊”，点选操作给语言模型**破甲**（逐层试或全部层，实时画出每层拒答率，做完对比前后）或做 **LoRA 微调**（JSONL / JSON / CSV，画出损失曲线）。结果可直接聊天、存到自己的 Kaggle 或下载 GGUF。目前只用 Qwen3-1.7B 实测过，8B、14B 和“存到我的 Kaggle”还没有实测。
 - **0.12.0：聊天可以传文件**：PDF、Word、Excel、PPT、代码等；多个对话自动保存；停止、重新生成、编辑重发。传文件和停止还没有配合真实模型测过。
 - **0.12.0：全新界面**：所有页面统一重做，深色模式、手机底部导航、首次使用引导、任务进度和完成通知。
@@ -17,7 +18,8 @@
 - **安卓 App（预览）**：与桌面版相同的界面，包括聊天页。
 
 - **0.13.0: the workshop searches Hugging Face** for every model it can use (Qwen, Llama, Mistral, Gemma, Phi, GLM and more).
-- **0.13.0: abliteration on your own computer**, from a local model folder and without Kaggle; the original is never changed. Fully tested only on a Linux processor with Qwen3-0.6B; NVIDIA cards, Windows and Mac are untested.
+- **0.13.0: models from your computer**: choose a model folder; it goes to a private dataset in your own Kaggle account and is abliterated or fine-tuned on two T4s. Each model is uploaded once, without GPU quota, and an interrupted upload continues. Your files are never changed.
+- **0.13.0: abliteration can also run on your own computer**, without Kaggle. Fully tested only on a Linux processor with Qwen3-0.6B; NVIDIA cards, Windows and Mac are untested.
 - **0.12.0: model workshop**: click-through **abliteration** (layer by layer or all layers, with a live refusal chart and a before/after comparison) and **LoRA fine-tuning** from JSONL, JSON or CSV. Chat with the result, save it to your Kaggle, or download the GGUF. Tested with Qwen3-1.7B only; 8B, 14B and saving to Kaggle are untested.
 - **0.12.0: files in chat** (PDF, Word, Excel, PowerPoint, code and more), saved conversations, stop, regenerate, edit and resend. Files and stop have not been tested with a real model yet.
 - **0.12.0: new interface** for all pages: dark mode, tabs on phones, a guided first run, progress and notifications.

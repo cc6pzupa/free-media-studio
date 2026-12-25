@@ -1,7 +1,10 @@
 ## 新功能 / What's new
 
-所有生成都在你自己的 Kaggle 会话上进行，以下功能已在 Kaggle 双 T4 上实测。All generation runs on your own Kaggle session; everything below was tested on Kaggle dual T4.
+所有生成都在你自己的 Kaggle 会话上进行，除下面注明的以外，功能都在 Kaggle 双 T4 上实测过。All generation runs on your own Kaggle session; unless noted below, features were tested on Kaggle dual T4.
 
+- **0.12.0：模型工坊**：导航栏“工坊”，点选操作给语言模型**破甲**（逐层试或全部层，实时画出每层拒答率，做完对比前后）或做 **LoRA 微调**（JSONL / JSON / CSV，画出损失曲线）。结果可直接聊天、存到自己的 Kaggle 或下载 GGUF。目前只用 Qwen3-1.7B 实测过，8B、14B 和“存到我的 Kaggle”还没有实测。
+- **0.12.0：聊天可以传文件**：PDF、Word、Excel、PPT、代码等；多个对话自动保存；停止、重新生成、编辑重发。传文件和停止还没有配合真实模型测过。
+- **0.12.0：全新界面**：所有页面统一重做，深色模式、手机底部导航、首次使用引导、任务进度和完成通知。
 - **0.11.2：无审查版模型**：填 `OpenUncensored/Qwen4-35B-A3B-Uncensored:Q4_K_M` 即可加载 Qwen4-35B-A3B 无审查版，双 T4 实测 29.5 token/秒，工具调用通过。
 - **0.11.1：更长上下文**：可选 256K / 512K / 100 万上下文，超过 128K 自动用 8 位 KV 缓存；Qwen4-35B-A3B Q4_K_M 在 128K 下 28.9 token/秒，6.5 万 token 长文 77.6 秒读完。双 T4 上建议 128K–256K。
 - **0.11.0：Qwen4-35B-A3B**：双 T4 实测 `Qwen4-35B-A3B:Q4_K_M` 33.5 token/秒、自动选择的 Q6_K_XL 22.5 token/秒，工具调用通过；支持分片发布的大模型；模型名加 `:量化` 可指定版本；编程工具使用 32K 上下文。
@@ -11,6 +14,9 @@
 - **图片与视频**：图生图、局部编辑（橡皮擦、撤销、羽化）、图生视频（首帧，LTX 还支持首尾帧）、更多尺寸、负面提示词、批量与 ZIP、取消排队任务。
 - **安卓 App（预览）**：与桌面版相同的界面，包括聊天页。
 
+- **0.12.0: model workshop**: click-through **abliteration** (layer by layer or all layers, with a live refusal chart and a before/after comparison) and **LoRA fine-tuning** from JSONL, JSON or CSV. Chat with the result, save it to your Kaggle, or download the GGUF. Tested with Qwen3-1.7B only; 8B, 14B and saving to Kaggle are untested.
+- **0.12.0: files in chat** (PDF, Word, Excel, PowerPoint, code and more), saved conversations, stop, regenerate, edit and resend. Files and stop have not been tested with a real model yet.
+- **0.12.0: new interface** for all pages: dark mode, tabs on phones, a guided first run, progress and notifications.
 - **0.11.2: uncensored variants**: `OpenUncensored/Qwen4-35B-A3B-Uncensored:Q4_K_M` loads the uncensored Qwen4-35B-A3B, 29.5 tok/s on dual T4 with tool calls.
 - **0.11.1: longer contexts**: 256K, 512K and 1M, with an 8-bit KV cache above 128K; Qwen4-35B-A3B Q4_K_M at 128K runs 28.9 tok/s and read a 65K-token prompt in 77.6 s. On dual T4, 128K–256K is recommended.
 - **0.11.0: Qwen4-35B-A3B** measured on dual T4: `Qwen4-35B-A3B:Q4_K_M` 33.5 tok/s, the automatic Q6_K_XL 22.5 tok/s, tool calls working; models published in split files; `:QUANT` pins a build; 32K context for coding tools.
@@ -20,7 +26,7 @@
 - **Images and video:** image-to-image, inpainting, image-to-video (LTX first and last frame), more sizes, negative prompts, batches with ZIP, cancelling queued tasks.
 - **Android app (preview)** with the same pages, including chat.
 
-详见源码中的 `CHANGELOG.md`、`docs/llm.md`、`docs/editing.md`。See `CHANGELOG.md`, `docs/llm.md` and `docs/editing.md` in the source.
+详见源码中的 `CHANGELOG.md`、`docs/workshop.md`、`docs/llm.md`、`docs/editing.md`。See `CHANGELOG.md`, `docs/workshop.md`, `docs/llm.md` and `docs/editing.md` in the source.
 
 ## 下载 / Downloads
 

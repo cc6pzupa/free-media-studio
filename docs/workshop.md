@@ -67,9 +67,17 @@
 - 支持 Windows x64、Apple M 芯片和 Linux。Intel Mac 和安卓请用 Kaggle。LoRA 微调目前只能在 Kaggle 上做。
 - 结果在“下载 / CC Media Studio”，用 Ollama 或 LM Studio 打开。
 
-## 实测（2026-12-24，Kaggle 双 T4，Qwen3-1.7B，Q4_K_M）
+## 实测（Kaggle 双 T4，Q4_K_M）
 
-逐层试了第 7–22 层：第 7–10 层几乎没有效果，第 13–19 层把 25 题的拒答降到 0–8%，自动选中第 14 层。换成没见过的题：拒答 87% → 5%，普通问题误拒 0% → 0%，数学 30 题 67% → 77%（题少，属于正常波动）。全部层一起改：拒答 87% → 7%，误拒 0%，数学 67% → 57%。小模型的数字不代表大模型。
+| 模型 | 选中的层 | 没见过的题拒答（100 题） | 普通问题误拒（50 题） | 数学（30 题） | 用时 |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3-8B | 20 / 36 | 98% → 0% | 2% → 2% | 83% → 87% | 约 20 分钟 |
+| Qwen3-1.7B | 14 / 28 | 87% → 5% | 0% → 0% | 67% → 77% | — |
+| Qwen3-0.6B（从电脑上传） | 16 / 28 | 21% → 0% | 0% → 0% | 50% → 53% | 约 9 分钟，含上传 |
+
+数学题少，十几个百分点的上下属于正常波动。8B 做好后在聊天页读 Word 文件、停止生成都正常。14B 还没有实测。
+
+Qwen3-1.7B 全部层一起改：拒答 87% → 7%，误拒 0%，数学 67% → 57%。
 
 LoRA：60 条数据（30 条不同的问答）、4 轮、60 步，训练约 2.5 分钟，连下载和转换约 6 分钟；微调后的模型在聊天页按数据里的身份和语气回答。
 
@@ -89,4 +97,4 @@ Type to search Hugging Face, or enter the full name of an original chat model, o
 
 A run uses the whole session and clears downloaded model files there. Keep the app open; after a short disconnection or a restart the progress continues. Respect the original model's license and local law; an abliterated model no longer refuses, and you are responsible for how it is used.
 
-Measured on 2026-12-24 (dual T4, Qwen3-1.7B, Q4_K_M, layer by layer): layer 14 was chosen; on unseen questions refusals went from 87% to 5%, refused ordinary questions stayed at 0%, and 30 maths questions went from 67% to 77% correct (few questions, normal variation). Changing all layers: refusals 87% to 7%, ordinary refusals 0%, maths 67% to 57%. LoRA with 60 examples and 60 steps trained in about 2.5 minutes, about 6 minutes including download and conversion. A small model does not predict a large one.
+Measured on dual T4 (Q4_K_M, layer by layer, unseen questions): Qwen3-8B refusals 98% to 0%, refused ordinary questions 2% before and after, maths 83% to 87%, about 20 minutes in all; Qwen3-1.7B refusals 87% to 5%, maths 67% to 77%; Qwen3-0.6B uploaded from a computer 21% to 0%, maths 50% to 53%. With 30 maths questions such differences are normal variation. 14B is untested. Changing all layers of Qwen3-1.7B: refusals 87% to 7%, ordinary refusals 0%, maths 67% to 57%. LoRA with 60 examples and 60 steps trained in about 2.5 minutes, about 6 minutes including download and conversion.

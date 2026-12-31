@@ -256,6 +256,14 @@ class LlmHttpTests(unittest.TestCase):
         self.assertEqual(self.request('POST', '/chats/%s/delete' % chat['id'], {}, self.ui())[0], 200)
         self.assertEqual(self.request('GET', '/chats/' + chat['id'], headers=self.ui())[0], 404)
 
+    def test_9_a_large_refused_request_gets_its_answer(self):
+        import documents
+        for headers, status in (({}, 401), (self.ui(), 400)):
+            connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=30)
+            connection.request('POST', '/files/extract', bytes(documents.MAX_FILE_BYTES + 1), headers)
+            self.assertEqual(connection.getresponse().status, status)
+            connection.close()
+
     def test_9_page_routes_need_the_page_key(self):
         for method, path in (('GET', '/chats'), ('GET', '/activity'), ('POST', '/chats'), ('POST', '/files/extract'), ('POST', '/llm/stop')):
             self.assertEqual(self.request(method, path, {} if method == 'POST' else None)[0], 401, path)

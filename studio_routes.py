@@ -13,6 +13,8 @@ POST /files/extract       text of an attached document (raw body, X-File-Name)
 """
 import json
 import re
+import socket
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -124,6 +126,24 @@ def handle_get(handler, path, ui_ok):
     except OSError:
         handler.send(500, {'error': {'message': '无法读取已保存的对话。'}})
     return True
+
+
+def linger(handler):
+    """Read what is left of a request that was answered early (no key, too large).
+
+    Closing with unread data makes Windows, and for large bodies any system, abort the
+    connection: the page would report a lost connection instead of the answer."""
+    if handler.command != 'POST':
+        return
+    try:
+        handler.wfile.flush()
+        handler.connection.shutdown(socket.SHUT_WR)
+        handler.connection.settimeout(1)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and handler.connection.recv(1 << 16):
+            pass
+    except (OSError, ValueError):
+        pass
 
 
 def _body(handler, limit):

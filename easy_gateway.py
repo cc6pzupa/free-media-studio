@@ -102,6 +102,10 @@ def create_server(port=8787, backend_factory=BatchBackend, keep_alive_minutes=No
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
+        def finish(self):
+            import studio_routes
+            if hasattr(self,'command'):studio_routes.linger(self)
+            super().finish()
         def send(self,status,body,kind='application/json; charset=utf-8'):
             raw=json.dumps(body,ensure_ascii=False).encode() if not isinstance(body,bytes) else body
             self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(raw)))

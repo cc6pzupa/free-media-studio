@@ -155,6 +155,7 @@ def create_worker_server(core, token, port=0):
                 if self.path=='/workshop/stop':return self.send(200,core.workshop.stop(body.get('finish') is True))
                 if self.path=='/workshop/keep':return self.send(200,core.workshop_keep(body.get('slug'),body.get('how')))
                 if self.path=='/workshop/forget':return self.send(200,core.workshop.forget(body.get('slug')))
+                if self.path=='/workshop/unupload':return self.send(200,core.workshop_unupload(body.get('slug')))
                 if self.path=='/shutdown':
                     with core.lock:
                         if core.store.pending():return self.send(409,{'error':'队列仍有任务，完成后再停止后台。'})

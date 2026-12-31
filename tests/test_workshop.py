@@ -1,5 +1,7 @@
 """Model workshop: settings, training data, the job's life on both sides."""
 import ast
+import os
+import hashlib
 import http.server
 import json
 import sys
@@ -11,6 +13,8 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import requests
+
 import kaggle_upload
 import kernel_workshop
 import local_workshop
@@ -545,11 +549,9 @@ class UploadTests(unittest.TestCase):
         self.base = 'http://127.0.0.1:%d/' % self.server.server_port
         self.datasets, self.calls, self.private = {}, [], True
         self.backend = mock.Mock(user='me', _call=self.kaggle)
-        for patch in (mock.patch('kaggle_upload.PIECE', 40), mock.patch.object(kaggle_upload.Uploader, '_pause', lambda self, seconds: self.stop.is_set() and self.halt())):
+        for patch in (mock.patch('kaggle_upload.PIECE', 40), mock.patch.object(kaggle_upload.Uploader, '_pause', lambda self, seconds, original=kaggle_upload.Uploader._pause: original(self, 0))):
             patch.start()
             self.addCleanup(patch.stop)
-        kaggle_upload.Uploader.halt = lambda self: (_ for _ in ()).throw(local_workshop.Stopped())
-        self.addCleanup(delattr, kaggle_upload.Uploader, 'halt')
 
     def kaggle(self, service, method, body):
         from account_backend import KaggleApiError
@@ -590,6 +592,12 @@ class UploadTests(unittest.TestCase):
         self.upload()  # Storage insists that pieces continue where they stopped
         self.assertEqual(self.calls.count('StartBlobUpload'), starts)
 
+    def test_a_file_that_cannot_be_sent_stops_the_others(self):
+        self.server.trouble = [True] * 1000
+        with self.assertRaisesRegex(RuntimeError, '已传的部分会保留'):
+            self.upload()
+        self.assertEqual(self.datasets, {})
+
     def test_a_long_rate_limit_is_waited_out(self):
         from account_backend import KaggleApiError
         answers, said = [KaggleApiError(429, 20)] * 15 + [{'status': 'READY'}], []
@@ -619,14 +627,113 @@ class UploadTests(unittest.TestCase):
         backend.workshop_upload = lambda path, name, store, stop, progress: (progress({'phase': 'upload', 'message': 'm', 'percent': 5}), seen.update(uploading=space.uploading), ('slug', [('a', 1)]))[2]
         backend.workshop_links = lambda slug, files, stop: [{'name': 'a', 'bytes': 1, 'url': 'https://signed'}]
         backend.workshop_start = lambda job, config, rows, progress: seen.update(config=config, still=space.uploading)
+        backend.workshop_unupload = lambda slug: seen.update(deleted=slug)
+        self.enterContext(mock.patch('workshop.published', lambda *args: None))
         space = workshop.Workshop(core, self.root / 'state', interval=.01)
         space.start({'kind': 'abliterate', 'path': str(self.model)}, 'me')
         wait(lambda: space.state['state'] == 'complete')
         self.assertTrue(seen['uploading'])
         self.assertNotIn('path', seen['config'])
         self.assertEqual(seen['config']['files'][0]['url'], 'https://signed')
+        self.assertEqual([(s['slug'], s['name'], s['account']) for s in space.status()['sources']], [('slug', 'My Model', 'me')])
+        wait(lambda: not space.busy)
+        with self.assertRaisesRegex(ValueError, '另一个'):
+            space.unupload('slug', 'you')
+        self.assertEqual(space.unupload('slug', 'me')['sources'], [])
+        self.assertEqual(seen['deleted'], 'slug')
         self.assertNotIn('signed', (self.root / 'state' / 'workshop.json').read_text())
         self.assertNotIn(str(self.model), (self.root / 'state' / 'workshop.json').read_text())
+
+
+class SameModelTests(unittest.TestCase):
+    """A folder that is exactly a public model needs no upload."""
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.model = model_folder(Path(temporary.name) / 'My Model')
+        self.files = kaggle_upload.model_files(self.model)
+        self.gated, self.asked = False, []
+
+    def listing(self, **changed):
+        result = [{'type': 'file', 'path': 'README.md', 'size': 3, 'oid': 'x'}]
+        for path in self.files:
+            data = changed.get(path.stem, path.read_bytes())
+            item = {'type': 'file', 'path': path.name, 'size': len(data), 'oid': hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()}
+            if path.suffix == '.safetensors':
+                item['lfs'] = {'oid': hashlib.sha256(data).hexdigest()}
+            result.append(item)
+        return result
+
+    def find(self, listings, **options):
+        def get(url):
+            self.asked.append(url)
+            if '?' in url:
+                return [{'id': repo} for repo in listings]
+            repo = url.split('/api/models/')[1]
+            return listings[repo[:-len('/tree/main')]] if repo.endswith('/tree/main') else {'gated': self.gated}
+        return model_search.published(self.model, 'My Model', self.files, get=get, **options)
+
+    def test_finds_the_identical_model(self):
+        weights = bytearray((self.model / 'model.safetensors').read_bytes())
+        weights[-1] ^= 1  # a fine-tuned copy has the same sizes
+        read = []
+        self.assertEqual(self.find({'a/tuned': self.listing(model=bytes(weights)), 'b/original': self.listing()}, step=read.append), 'b/original')
+        self.assertIn('search=My-Model', self.asked[0])
+        self.assertEqual(sum(read), len(weights))  # read once for all candidates
+
+    def test_any_difference_means_upload(self):
+        config = (self.model / 'config.json').read_bytes()
+        self.assertIsNone(self.find({'a/b': self.listing(config=config.replace(b'"', b"'", 1))}))
+        self.assertIsNone(self.find({'a/b': self.listing() + [{'type': 'file', 'path': 'model-2.safetensors', 'size': 1, 'oid': 'x'}]}))
+        (self.model / 'chat_template.jinja').write_text('mine')
+        self.files = kaggle_upload.model_files(self.model)
+        self.assertIsNone(self.find({'a/b': [f for f in self.listing() if f['path'] != 'chat_template.jinja']}))
+
+    def test_gated_or_unreachable_means_upload(self):
+        self.gated = 'manual'
+        self.assertIsNone(self.find({'a/b': self.listing()}))
+        self.assertIsNone(model_search.published(self.model, 'x', self.files, get=mock.Mock(side_effect=OSError)))
+
+    def test_a_rate_limit_is_waited_out(self):
+        limited = mock.Mock(status_code=429, headers={'RateLimit': '"api";r=0;t=7'})
+        with mock.patch('model_search._get', side_effect=[requests.HTTPError(response=limited), ['x']]), mock.patch('model_search.time.sleep') as sleep:
+            self.assertEqual(model_search._patient('u'), ['x'])
+        sleep.assert_called_once_with(8)
+
+    def test_a_run_uses_it_without_uploading(self):
+        core = mock.Mock(stopping=threading.Event())
+        backend = core.backend = FakeBackend([[DONE]])
+        backend.workshop_start = lambda job, config, rows, progress: self.asked.append(config)
+        self.enterContext(mock.patch('workshop.published', lambda *args: 'b/original'))
+        space = workshop.Workshop(core, self.model.parent / 'state', interval=.01)
+        space.start({'kind': 'abliterate', 'path': str(self.model)}, 'me')
+        wait(lambda: space.state['state'] == 'complete')
+        self.assertEqual(self.asked[0]['model'], 'b/original')
+        self.assertFalse({'path', 'files', 'folder'} & set(self.asked[0]))
+        self.assertEqual((space.status()['job']['config']['same'], space.status()['sources']), ('b/original', []))
+
+
+class SharedSessionTests(unittest.TestCase):
+    def test_a_busy_session_is_left_alone(self):
+        from account_backend import AccountBackend
+        backend = AccountBackend('me', 'KGAT_x', cache_dir=tempfile.gettempdir())
+        backend._ensure_session, backend._workshop = (lambda progress: 'https://session'), mock.Mock()
+        answer = mock.Mock(ok=True)
+        answer.json.return_value = [{'execution_state': 'busy'}]
+        with mock.patch('account_backend.requests.get', return_value=answer), mock.patch('account_backend.time.sleep'):
+            with self.assertRaisesRegex(ValueError, '另一台设备'):
+                backend.workshop_start('job', {}, None)
+            backend._workshop.assert_not_called()
+            answer.json.return_value = [{'execution_state': 'idle'}]
+            backend.workshop_start('job', {}, None)
+        backend._workshop.assert_called_once()
+
+    def test_a_running_job_is_not_replaced(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch('kernel_workshop.ROOT', root), mock.patch('kernel_workshop._alive', lambda folder: folder.endswith('other')):
+            os.makedirs(os.path.join(root, 'jobs', 'other'))
+            with self.assertRaisesRegex(ValueError, '已有一个工坊任务'):
+                kernel_workshop.begin('a' * 32)
+            self.assertTrue(os.path.isdir(os.path.join(root, 'jobs', 'other')))
 
 
 class PackagingTests(unittest.TestCase):

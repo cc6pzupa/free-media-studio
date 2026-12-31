@@ -294,6 +294,16 @@ class AccountBackend:
             self.workshop=WorkshopSession(self._ensure_session(notify))
         return self.workshop
 
+    def _wait_until_free(self,url):
+        """The app on another device may be using the same session: do not clear its models."""
+        for backend in (self.backend,self.video_backend,self.llm_backend,self.workshop):
+            if backend is not None:return  # this app's own session; the caller checked its tasks
+        for attempt in range(5):
+            answer=requests.get(url.rstrip('/')+'/api/kernels',timeout=(10,20))
+            if not answer.ok or not any(kernel.get('execution_state')=='busy' for kernel in answer.json()):return
+            time.sleep(3)
+        raise ValueError('你的 Kaggle 会话正在执行别的任务，可能是另一台设备在用。请等它完成，或先释放会话。')
+
     def _running_workshop(self):
         """The workshop of the session that is running; never asks Kaggle for a new one."""
         from workshop import SessionEnded
@@ -311,6 +321,14 @@ class AccountBackend:
         from kaggle_upload import Uploader
         return Uploader(self,store,stop,progress).ensure(folder,name)
 
+    def workshop_unupload(self,slug):
+        """Delete an original model that this app uploaded."""
+        if not re.fullmatch(r'cc-source-[a-z0-9-]+',slug):raise ValueError('这不是本应用上传的模型。')
+        try:self._call('datasets.DatasetApiService','DeleteDataset',{'ownerSlug':self.user,'datasetSlug':slug})
+        except KaggleApiError as error:
+            if error.status==429:raise ValueError('Kaggle 暂时限制了请求次数，请过一分钟再试。') from None
+            if error.status not in (403,404):raise
+
     def workshop_links(self,slug,files,stop):
         from kaggle_upload import Uploader
         return Uploader(self,'',stop,lambda event:None).links(slug,files)
@@ -318,7 +336,9 @@ class AccountBackend:
     def workshop_start(self,job,config,rows,progress=None):
         with self.lock:
             self.patient=threading.get_ident()
-            try:return self._workshop(progress or (lambda event:None)).start(job,config,rows)
+            try:
+                self._wait_until_free(self._ensure_session(progress or (lambda event:None)))
+                return self._workshop(progress or (lambda event:None)).start(job,config,rows)
             finally:self.patient=None
 
     def workshop_call(self,function,*args):

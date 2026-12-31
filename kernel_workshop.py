@@ -36,6 +36,9 @@ def _progress(phase, message, percent=None):
 
 def begin(job):
     """An empty folder for the job, with the GPUs and disk freed for it."""
+    others = os.path.join(ROOT, 'jobs')
+    if any(_alive(os.path.join(others, name)) for name in (os.listdir(others) if os.path.isdir(others) else ())):
+        raise ValueError('这个 Kaggle 会话里已有一个工坊任务在运行，可能是在另一台设备上开始的。请等它完成，或在设置里释放会话。')
     chat = sys.modules['__main__'].__dict__.get('_CC_LLM')
     if chat is not None:
         chat.stop()

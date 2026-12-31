@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from local_workshop import LocalRunner, Stopped, folder_info
-from model_search import MAX_WEIGHT_BYTES
+from model_search import MAX_WEIGHT_BYTES, published
 
 ROOT = '/kaggle/temp/cc-workshop'
 WORKSHOP_FILES = ('remote_workshop.py', 'kernel_workshop.py')
@@ -337,11 +337,12 @@ class Workshop:
         self.stop_requested = threading.Event()
         self.state = None
         self.models = []
+        self.sources = []  # original models uploaded from this computer
         self.task = None  # saving or downloading a finished model
         self.local = LocalRunner(Path(directory) / 'workshop', self.stop_requested, lambda: download_folder(self.path.parent))
         try:
             saved = json.loads(self.path.read_text(encoding='utf-8'))
-            self.state, self.models = saved.get('job'), saved.get('models') or []
+            self.state, self.models, self.sources = saved.get('job'), saved.get('models') or [], saved.get('sources') or []
         except (OSError, ValueError, AttributeError):
             pass
 
@@ -350,7 +351,7 @@ class Workshop:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(temporary, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600)
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-            json.dump({'job': self.state, 'models': self.models}, handle, ensure_ascii=False)
+            json.dump({'job': self.state, 'models': self.models, 'sources': self.sources}, handle, ensure_ascii=False)
         temporary.replace(self.path)
 
     @property
@@ -391,7 +392,7 @@ class Workshop:
                 job.pop('offset', None)
                 if job['state'] in RUNNING and not self.busy:
                     job['message'] = '等待连接账号 %s 后继续显示进度' % job['account'] if job['account'] else '正在恢复'
-            return {'job': job, 'models': [dict(m) for m in self.models], 'local_ready': self.local.ready, 'task': dict(self.task) if self.task else None}
+            return {'job': job, 'models': [dict(m) for m in self.models], 'sources': [dict(s) for s in self.sources], 'local_ready': self.local.ready, 'task': dict(self.task) if self.task else None}
 
     def start(self, body, account=None):
         config, rows = validate(body)
@@ -464,9 +465,7 @@ class Workshop:
         try:
             if config is not None:
                 if config.get('path') and not local:
-                    slug, files = backend.workshop_upload(config['path'], config['model'], self.path.with_name('uploads.json'), self.stop_requested, self._notify)
-                    config = {k: v for k, v in config.items() if k != 'path'}
-                    config['files'] = backend.workshop_links(slug, files, self.stop_requested)
+                    config = self._bring(backend, config)
                     if self.stop_requested.is_set():
                         raise Stopped
                 backend.workshop_start(job, config, rows, self._notify)
@@ -486,6 +485,34 @@ class Workshop:
         finally:
             if not local:
                 self.core.workshop_ended()
+
+    def _bring(self, backend, config):
+        """The configuration for a model of this computer: found on Hugging Face, or uploaded."""
+        from kaggle_upload import model_files
+        path = config['path']
+        config = {k: v for k, v in config.items() if k != 'path'}
+        files = model_files(path)
+        total, read = sum(p.stat().st_size for p in files), [0]
+
+        def step(count):
+            if self.stop_requested.is_set():
+                raise Stopped
+            read[0] += count
+            self._notify({'phase': 'upload', 'message': '正在核对是不是 Hugging Face 上的原版', 'percent': min(99, round(100 * read[0] / total, 1))})
+        self._notify({'phase': 'upload', 'message': '正在核对是不是 Hugging Face 上的原版', 'percent': None})
+        repo = published(path, config['model'], files, step)
+        if repo:
+            with self.lock:
+                self.state['config']['same'] = repo
+                self._save()
+            return dict({k: v for k, v in config.items() if k != 'folder'}, model=repo)
+        slug, sent = backend.workshop_upload(path, config['model'], self.path.with_name('uploads.json'), self.stop_requested, self._notify)
+        with self.lock:
+            account = self.state['account']
+            self.sources = [s for s in self.sources if (s['slug'], s['account']) != (slug, account)]
+            self.sources.insert(0, {'slug': slug, 'name': config['model'], 'bytes': sum(size for _, size in sent), 'account': account, 'created': time.time()})
+            self._save()
+        return dict(config, files=backend.workshop_links(slug, sent, self.stop_requested))
 
     def _follow(self, backend, job):
         failures, finishing = 0, False
@@ -545,6 +572,20 @@ class Workshop:
             if self.busy:
                 raise ValueError('模型工坊正在运行，请稍后再试。')
             self.models.remove(self._model(slug))
+            self._save()
+        return self.status()
+
+    def unupload(self, slug, account):
+        """Delete an uploaded original from the user's Kaggle storage."""
+        with self.lock:
+            if self.busy:
+                raise ValueError('模型工坊正在运行，请稍后再试。')
+            source = next((s for s in self.sources if s['slug'] == slug and s['account'] == account), None)
+        if source is None:
+            raise ValueError('这个模型属于另一个 Kaggle 账号，请先切换账号。' if any(s['slug'] == slug for s in self.sources) else '没有这个模型。')
+        self.core.backend.workshop_unupload(slug)
+        with self.lock:
+            self.sources = [s for s in self.sources if s is not source]
             self._save()
         return self.status()
 

@@ -382,8 +382,24 @@ class Job:
         if plan is None:
             raise UserError('这台电脑的%s有 %.0f GB，放不下这个模型。请选小一点的模型，或改用 Kaggle。' % ('显存' if cards else '内存', memory / 2 ** 30))
         self.emit('device', device=device, name=torch.cuda.get_device_name(0) if cards else None, plan=plan)
-        kinds = (torch.bfloat16, torch.float32) if device == 'cpu' else (torch.float16, torch.bfloat16)
+        kinds = (torch.float16, torch.bfloat16)
+        if device == 'cpu':
+            kinds = (torch.bfloat16, torch.float32)
+            # Without support in PyTorch's build (Windows) or the processor, bfloat16 is some 50 times slower.
+            if half * 2.2 + 4e9 <= memory and self.seconds(torch.float32) < self.seconds(torch.bfloat16):
+                kinds = (torch.float32,)
+            print('number format', kinds[0], flush=True)
         return plan == '4bit', kinds, 'auto' if len(cards) > 1 else {'': 0} if cards else {'': device}
+
+    @staticmethod
+    def seconds(dtype):
+        import torch
+        a = torch.ones(512, 512, dtype=dtype)
+        a @ a
+        began = time.perf_counter()
+        for _ in range(3):
+            a @ a
+        return time.perf_counter() - began
 
     def unload(self):
         import torch

@@ -657,6 +657,12 @@ class StudioCore:
             if self.backend is None or self.store.pending() or self.llm_active:raise ValueError('还有任务在运行，完成后再保存。')
             return self.workshop.keep(slug,how,self.config['user'])
 
+    def workshop_unupload(self,slug):
+        with self.lock:
+            if self.backend is None:raise ValueError('请先在“账号与连接”中保存 Kaggle 账号。')
+            user=self.config['user']
+        return self.workshop.unupload(slug,user)
+
     def workshop_ended(self):
         with self.lock:self.idle_since=time.monotonic();self.session_state='active';self.release_retry_at=0
 

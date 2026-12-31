@@ -9,13 +9,16 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
 
 PIECE = 16 * 1024 * 1024  # Google asks for multiples of 256 KB
 DATASETS = 'datasets.DatasetApiService'
+TOGETHER = 4  # files sent at the same time: a long line to Google is slow for one
 
 
 def model_files(folder):
@@ -34,13 +37,15 @@ def dataset_name(name, files):
 class Uploader:
     def __init__(self, backend, store, stop, progress):
         self.backend, self.store, self.stop, self.progress = backend, Path(store), stop, progress
-        self.http = requests.Session()
+        self.failed, self.lock, self.calls = threading.Event(), threading.RLock(), threading.Lock()
         self.saved = self._read_store()  # {dataset: {file: started upload}}
 
     def _pause(self, seconds):
         from local_workshop import Stopped
         if self.stop.wait(seconds):
             raise Stopped
+        if self.failed.is_set():
+            raise RuntimeError('上传中断了。')
 
     def _call(self, service, method, body, tries=6):
         """Kaggle answers 429 when asked too often: wait as long as it says, up to 20 minutes."""
@@ -48,7 +53,8 @@ class Uploader:
         while True:
             self._pause(0)
             try:
-                return self.backend._call(service, method, body)
+                with self.calls:
+                    return self.backend._call(service, method, body)
             except Exception as error:
                 status = getattr(error, 'status', None)
                 if status == 429 and time.time() < deadline:
@@ -71,15 +77,16 @@ class Uploader:
 
     def _write_store(self):
         # The upload links work without a key: only this user may read them.
-        self.store.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.store.with_suffix('.tmp')
-        with os.fdopen(os.open(temporary, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w', encoding='utf-8') as handle:
-            json.dump(self.saved, handle)
-        temporary.replace(self.store)
+        with self.lock:
+            self.store.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.store.with_suffix('.tmp')
+            with os.fdopen(os.open(temporary, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w', encoding='utf-8') as handle:
+                json.dump(self.saved, handle)
+            temporary.replace(self.store)
 
-    def _received(self, url, size):
+    def _received(self, http, url, size):
         """Bytes that arrived already; None when the upload has expired."""
-        answer = self.http.put(url, data=b'', headers={'Content-Range': 'bytes */%d' % size}, timeout=(20, 60))
+        answer = http.put(url, data=b'', headers={'Content-Range': 'bytes */%d' % size}, timeout=(20, 60))
         if answer.status_code in (200, 201):
             return size
         if answer.status_code == 308:
@@ -96,11 +103,12 @@ class Uploader:
 
     def _send(self, path, started, report):
         """Upload one file and return its token."""
-        size, item = path.stat().st_size, started.get(path.name)
+        size, item, http = path.stat().st_size, started.get(path.name), requests.Session()
         # Kaggle's links are valid for a week.
         if not item or time.time() - item['at'] > 6 * 86400:
             item, done = self._start(path), 0
-            started[path.name] = item
+            with self.lock:
+                started[path.name] = item
             self._write_store()
         else:
             done = None  # ask how much arrived
@@ -110,17 +118,20 @@ class Uploader:
                 self._pause(0)
                 try:
                     if done is None:
-                        done = self._received(item['url'], size)
+                        done = self._received(http, item['url'], size)
                         if done is None:
                             item, done = self._start(path), 0
-                            started[path.name] = item
+                            with self.lock:
+                                started[path.name] = item
                             self._write_store()
+                        report(done, 0)
                         continue
                     handle.seek(done)
                     piece = handle.read(PIECE)
                     if not piece:
                         raise ValueError('上传时文件被改动了，请重新开始。')
-                    answer = self.http.put(item['url'], data=piece, headers={'Content-Range': 'bytes %d-%d/%d' % (done, done + len(piece) - 1, size)}, timeout=(20, 300))
+                    before = done
+                    answer = http.put(item['url'], data=piece, headers={'Content-Range': 'bytes %d-%d/%d' % (done, done + len(piece) - 1, size)}, timeout=(20, 300))
                     if answer.status_code in (200, 201):
                         done = size
                     elif answer.status_code == 308:
@@ -129,7 +140,7 @@ class Uploader:
                     else:
                         raise requests.HTTPError('upload %d' % answer.status_code)
                     failures = 0
-                    report(done)
+                    report(done, done - before)
                 except requests.RequestException as error:
                     failures += 1
                     if failures > 12:
@@ -157,17 +168,28 @@ class Uploader:
         self.progress({'phase': 'upload', 'message': '正在检查这个模型是否已经传过', 'percent': None})
         status = self._status(slug)
         if status is None:
-            started, tokens, before, began = self.saved.setdefault(slug, {}), [], 0, None
-            for path in files:
-                def report(done, base=before):
-                    nonlocal began
-                    sent, now = base + done, time.time()
-                    began = began or (now, sent)
-                    speed = (sent - began[1]) / (now - began[0]) if now - began[0] > 5 else 0
-                    left = '，约剩 %s' % duration((total - sent) / speed) if speed else ''
-                    self.progress({'phase': 'upload', 'message': '正在把模型传到你的 Kaggle %.1f / %.1f GB%s' % (sent / 1e9, total / 1e9, left), 'percent': round(100 * sent / total, 1)})
-                tokens.append(self._send(path, started, report))
-                before += path.stat().st_size
+            started, arrived, moved, began = self.saved.setdefault(slug, {}), {}, [0], time.time()
+
+            def send(path):
+                def report(done, now):
+                    with self.lock:
+                        arrived[path.name] = done
+                        moved[0] += now
+                        sent, seconds = sum(arrived.values()), time.time() - began
+                        left = '，约剩 %s' % duration((total - sent) * seconds / moved[0]) if moved[0] and seconds > 5 else ''
+                        self.progress({'phase': 'upload', 'message': '正在把模型传到你的 Kaggle %.1f / %.1f GB%s' % (sent / 1e9, total / 1e9, left), 'percent': round(100 * sent / total, 1)})
+                try:
+                    return self._send(path, started, report)
+                except BaseException:
+                    self.failed.set()  # the other files stop too; what arrived is kept
+                    raise
+            with ThreadPoolExecutor(TOGETHER) as pool:
+                tasks = [pool.submit(send, path) for path in files]
+            errors = [task.exception() for task in tasks if task.exception()]
+            if errors:
+                # Files that only stopped because of another one say less.
+                raise next((e for e in errors if str(e) != '上传中断了。'), errors[0])
+            tokens = [task.result() for task in tasks]
             self.progress({'phase': 'upload', 'message': '上传完成，正在建立私有数据集', 'percent': None})
             made = self._call(DATASETS, 'CreateDataset', {'title': slug, 'slug': slug, 'ownerSlug': self.backend.user, 'licenseName': 'unknown', 'isPrivate': True,
                                                           'files': [{'token': token} for token in tokens]})

@@ -190,8 +190,8 @@ class StudioClient:
         return self._request('POST','/accounts/'+action,{'user':user})
 
     def workshop(self,action=None,body=None):
-        """Status of the model workshop, or start, stop, keep or forget."""
-        if action not in (None,'start','stop','keep','forget'):raise ValueError('Unknown workshop action')
+        """Status of the model workshop, or start, stop, keep, forget or unupload."""
+        if action not in (None,'start','stop','keep','forget','unupload'):raise ValueError('Unknown workshop action')
         self.ensure()
         if not self.workshop_supported:raise RuntimeError('请重启本机后台以启用模型工坊。 / Restart the local worker to enable the workshop.')
         return self._request('POST','/workshop/'+action,body or {'ok':True}) if action else self._request('GET','/workshop')

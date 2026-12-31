@@ -1,12 +1,16 @@
 """Find original chat models on Hugging Face that the model workshop can change.
 
 Runs on this computer, so models can be browsed before a Kaggle session starts.
-Only public model names and numbers are read; nothing about the user is sent.
+Only public model names and numbers are read. What is sent: the text typed in the search,
+and for a model folder its name, to find the same model there.
 """
+import hashlib
+import json
 import re
 import threading
 import time
 import urllib.parse
+from pathlib import Path
 
 import requests
 
@@ -33,6 +37,19 @@ def _get(url):
     response = requests.get(url, headers={'User-Agent': 'cc-media-studio'}, timeout=(8, 20))
     response.raise_for_status()
     return response.json()
+
+
+def _patient(url):
+    """Like _get, but waits when Hugging Face limits requests: an answer saves a long upload."""
+    for attempt in range(4):
+        try:
+            return _get(url)
+        except requests.HTTPError as error:
+            if error.response is None or error.response.status_code != 429 or attempt == 3:
+                raise
+            headers = error.response.headers
+            wait = re.search(r't=(\d+)', headers.get('RateLimit') or '') or re.match(r'(\d+)$', headers.get('Retry-After') or '')
+            time.sleep(min(60, int(wait.group(1)) + 1 if wait else 5 * 2 ** attempt))
 
 
 def usable(item):
@@ -74,3 +91,65 @@ def search(text='', get=None):
             _cache.clear()
         _cache[text.lower()] = (time.time(), result)
     return result
+
+
+# ---- The same model as in a folder ----
+def _digest(path, git, step):
+    """What Hugging Face lists for a file: SHA-256 for large files, git's own sum for small ones."""
+    if git:
+        data = Path(path).read_bytes()
+        return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+    total = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        while True:
+            piece = handle.read(8 * 1024 * 1024)
+            if not piece:
+                return total.hexdigest()
+            step(len(piece))
+            total.update(piece)
+
+
+def published(folder, name, files, step=lambda count: None, get=None):
+    """The public model that is byte for byte the one in the folder, or None.
+
+    Kaggle can then download it itself, and nothing has to be uploaded. `files` are
+    those an upload would send; a changed setting or tokenizer makes it another model."""
+    get = get or _patient
+    names = [name] if '/' in name else []
+    try:
+        original = json.loads((Path(folder) / 'config.json').read_text(encoding='utf-8')).get('_name_or_path')
+        if isinstance(original, str) and re.fullmatch(r'[\w.-]+/[\w.-]+', original):
+            names.append(original)
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        words = re.sub(r'[\s_]+', '-', name.split('/')[-1]).strip('-')
+        found = get(HF + '/api/models?' + urllib.parse.urlencode([('search', words), ('sort', 'downloads'), ('direction', '-1'), ('limit', '10'), ('filter', 'safetensors')]))
+        names += [item['id'] for item in found]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    sizes = {p.name: p.stat().st_size for p in files}
+    sums = {}
+    for repo in list(dict.fromkeys(names))[:12]:
+        if not re.fullmatch(r'[\w.-]+/[\w.-]+', repo):
+            continue
+        try:
+            there = {f['path']: f for f in get(HF + '/api/models/%s/tree/main' % repo) if f.get('type') == 'file'}
+            weights = {n for n in there if n.endswith('.safetensors')}
+            if weights != {n for n in sizes if n.endswith('.safetensors')} or any(n not in there or there[n]['size'] != size for n, size in sizes.items()):
+                continue
+            if get(HF + '/api/models/' + repo).get('gated'):
+                continue
+            # Small files first: they settle most cases without reading the weights.
+            for path in sorted(files, key=lambda p: sizes[p.name]):
+                large = there[path.name].get('lfs')
+                key = path.name, not large
+                if key not in sums:
+                    sums[key] = _digest(path, not large, step)
+                if sums[key] != (large['oid'] if large else there[path.name]['oid']):
+                    break
+            else:
+                return repo
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return None

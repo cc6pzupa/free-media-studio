@@ -8,7 +8,7 @@ GET  /workshop            the model workshop's job and finished models
 GET  /workshop/computer   this computer's hardware and the models on it
 POST /workshop/folder     look at a model folder; without a path, ask with the system's dialog
 GET  /workshop/models     original models on Hugging Face the workshop can use
-POST /workshop/<action>   start, stop, keep, forget; check looks at training data
+POST /workshop/<action>   start, stop, keep, forget, unupload; check looks at training data
 POST /files/extract       text of an attached document (raw body, X-File-Name)
 """
 import json
@@ -134,7 +134,7 @@ def _body(handler, limit):
 
 
 def handle_post(handler, path, ui_ok):
-    action = re.fullmatch(r'/workshop/(check|folder|start|stop|keep|forget)', path)
+    action = re.fullmatch(r'/workshop/(check|folder|start|stop|keep|forget|unupload)', path)
     if action:
         def call(client):
             body = json.loads(_body(handler, MAX_REQUEST_BYTES))

@@ -5,10 +5,16 @@
 - **工坊直接搜索 Hugging Face**：不再只有三个 Qwen 快捷按钮。打开就列出下载最多的可用模型，输入名称即可搜索；自动排除太大、已量化、需要申请许可、结构不支持的模型。
 - **更多模型**：Qwen2.5 / 3 / 3.5、Llama、Mistral、Gemma 2 / 3 / 4、Phi-3 / 4、GLM-4、Granite、OLMo 2 / 3、SmolLM3、EXAONE 4。修复 Gemma 3 / 4 不能微调、Phi 和 GLM 微调时只训练了一部分权重的问题。
 - **导入电脑上的模型**：选模型文件夹（自动列出 Hugging Face 缓存里的模型），传到自己的 Kaggle 私有数据集后用双 T4 破甲或微调。同一个模型只传一次，上传不耗 GPU 额度，断网或关掉应用后接着传。原文件只读取，不改动。
+- **能不传就不传**：文件夹里的模型如果和 Hugging Face 上的原版校验和一致，由 Kaggle 直接下载，省去上传。需要上传时，分片的模型同时传 4 个文件。
+- 工坊页列出已上传的原模型，可以从 Kaggle 删除。
+- 会话正在执行别的任务（例如另一台设备）时，工坊不再抢占，会提示等待。
 - **也可以在自己的电脑上破甲**，不需要 Kaggle：支持 NVIDIA 显卡、Apple M 芯片和处理器，第一次自动安装运行环境，结果保存到“下载 / CC Media Studio”。
 - **The workshop searches Hugging Face**: popular usable models are listed at once and typing searches all of them; models that are too large, quantized, gated or of an unsupported structure are left out.
 - **More models**: Qwen2.5 / 3 / 3.5, Llama, Mistral, Gemma 2 / 3 / 4, Phi-3 / 4, GLM-4, Granite, OLMo 2 / 3, SmolLM3, EXAONE 4. Gemma 3 / 4 can be fine-tuned, and Phi and GLM now train all their matrices.
 - **Models from your computer**: choose a model folder (the Hugging Face cache is listed); it goes to a private dataset in your Kaggle account and is abliterated or fine-tuned on two T4s. Each model is uploaded once, without GPU quota, and an interrupted upload continues. Your files are never changed.
+- **No upload when it is not needed**: a folder that is identical to a public model on Hugging Face (all checksums match) is downloaded by Kaggle directly. Otherwise up to 4 files are sent at the same time.
+- Uploaded originals are listed in the workshop and can be deleted from Kaggle there.
+- A session that is busy, for example with another device, is no longer taken over by the workshop.
 - **Abliteration can also run on your own computer** without Kaggle, on NVIDIA cards, Apple silicon or the processor. The tools install themselves once; the result goes to Downloads / CC Media Studio.
 
 ## 0.12.0（预览 / preview）

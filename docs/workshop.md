@@ -44,10 +44,12 @@
 “模型来自”选 **这台电脑**：点 **浏览…** 选模型文件夹，或从自动列出的 Hugging Face 缓存里选。破甲和微调都可以用。
 
 - **文件夹**里要有 `config.json`、分词器和 `.safetensors` 权重，在 Kaggle 上处理最大 33 GB。GGUF 和其他量化版不行。原文件只读取，不会改动。
-- 模型先传到你 Kaggle 账号的**私有数据集** `cc-source-<名称>`，只有你能看到，再由双 T4 会话取回处理。上传时不开 GPU 会话，不耗额度。
+- **先核对，能不传就不传**：应用用文件夹名在 Hugging Face 上查找，并比对所有文件的校验和。和公开的原版完全一样时，由 Kaggle 直接下载，不用上传；权重、配置或分词器有任何不同，都会上传你的版本。
+- 需要上传时，模型传到你 Kaggle 账号的**私有数据集** `cc-source-<名称>`，只有你能看到，再由双 T4 会话取回处理。上传时不开 GPU 会话，不耗额度；分片的模型同时传 4 个文件。
 - **同一个模型只传一次**，下次直接用。断网会自动重试；停止或关掉应用后，6 天内重新开始会接着传。
 - 上传时间看你的网速：8B 约 16 GB，上行 50 Mbps 约 45 分钟。
-- 不再需要时，到 Kaggle 的 Datasets 页面删除这个数据集。
+- 传过的模型列在工坊页的 **已上传的原模型**，不再需要时可以在那里从 Kaggle 删除。
+- 如果会话正在执行别的任务（例如另一台设备在用同一个账号），工坊不会抢占，会提示你先等它完成。
 
 ## 在自己的电脑上运行破甲
 
@@ -79,7 +81,7 @@ Open **Workshop** in the navigation, choose a model and start. It runs on your o
 
 **LoRA fine-tuning** takes JSONL, JSON or CSV (up to 20 MB) or examples typed in the page, trains in 4 bits on the replies only (for reasoning models such as Qwen3: the last reply of each conversation, without thinking), and draws training and validation loss. You can finish early and keep the result. Language models only.
 
-**Models from your computer**: under *Model from*, choose *This computer* and a model folder with `config.json`, tokenizer and `.safetensors` files, or a model from the listed Hugging Face cache. It is sent to a private dataset `cc-source-<name>` in your Kaggle account, which only you can see, and the session fetches it from there; this works for abliteration and fine-tuning. Uploading uses no GPU quota, happens once per model, and continues after an interruption (within 6 days). Delete the dataset on Kaggle when you no longer need it.
+**Models from your computer**: under *Model from*, choose *This computer* and a model folder with `config.json`, tokenizer and `.safetensors` files, or a model from the listed Hugging Face cache. The app first looks for it on Hugging Face by the folder's name and compares the checksums of all files: an identical public model is downloaded by Kaggle directly, without an upload. Any other model is sent to a private dataset `cc-source-<name>` in your Kaggle account, which only you can see, and the session fetches it from there; this works for abliteration and fine-tuning. Uploading uses no GPU quota, happens once per model, and continues after an interruption (within 6 days). Uploaded models are listed on the page and can be deleted from Kaggle there. A session that is busy, for example with another device, is not taken over.
 
 **On your own computer** (Windows x64, Apple silicon, Linux; no Kaggle account): set *Run on* to this computer, for a model from either source. The first run installs its own Python and PyTorch (1–3 GB download). An 8B model needs an NVIDIA card with about 8 GB, or an Apple computer with about 32 GB; a processor alone is very slow, so keep to models under 2B. The original files are only read, about 3.5 times their size is needed while working, and the GGUF is saved in Downloads / CC Media Studio. Fine-tuning runs on Kaggle only.
 
